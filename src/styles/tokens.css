@@ -2,28 +2,33 @@
   --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --bg-obsidian: #080a0f;
-  --bg-sculk: #0c1721;
-  --bg-deepslate: #131720;
-  --bg-stone: #1c2029;
-  --bg-dirt: #24211e;
+  /* 浅表暖色层（Y=48 ~ Y=16） */
+  --sand-bg: #f6f0e4;
+  --sand-bg-deep: #ede4d3;
+  --paper-card: #fffdf8;
+  --ink-dark: #2a221b;
+  --ink-muted: #685c51;
+  --border-warm: rgba(42, 34, 27, 0.11);
+  --shadow-warm: 0 10px 30px rgba(42, 34, 27, 0.07);
 
-  --surface-card: rgba(24, 30, 42, 0.88);
-  --surface-elevated: rgba(31, 39, 54, 0.94);
-  --border-subtle: rgba(148, 163, 184, 0.22);
-  --border-pixel: rgba(255, 255, 255, 0.14);
+  /* 深层暮色与基岩层（Y=-16 ~ Y=-64） */
+  --slate-bg: #222632;
+  --indigo-bg: #161b26;
+  --deep-bg: #111520;
+  --obsidian-bg: #0c0f17;
+  --card-dark: rgba(27, 33, 47, 0.9);
+  --border-dark: rgba(255, 255, 255, 0.1);
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  --ink-light: #f3f5f8;
+  --ink-light-muted: #b4bece;
 
-  --brand-amber: #f59e0b;
-  --brand-amber-deep: #d97706;
-  --brand-emerald: #10b981;
-  --brand-beacon: #5eead4;
-  --brand-redstone: #ef4444;
+  /* 品牌点缀色 */
+  --amber: #d97706;
+  --amber-bright: #f59e0b;
+  --emerald: #10b981;
+  --beacon: #2dd4bf;
+  --redstone: #ef4444;
 
-  --hud-bg: rgba(11, 16, 26, 0.78);
-  --shadow-pixel: 4px 4px 0 rgba(0, 0, 0, 0.42);
-  --max-w: 1180px;
+  --ease-silky: cubic-bezier(0.22, 1, 0.36, 1);
+  --max-w: 1160px;
 }

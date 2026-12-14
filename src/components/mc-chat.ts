@@ -17,17 +17,13 @@ const SECTION_ALIASES: Record<string, string> = {
 const BLOCK_PALETTE = ['#5d9941', '#e07424', '#33a6e0', '#f59e0b', '#c93532', '#a855f7'];
 
 /**
- * 按 T 或 / 唤出 Minecraft 聊天指令栏：
- * 支持 /help, /join, /time set day|dusk|night, /tp <zone>, /seed, /gamemode creative|survival
+ * 隐藏彩蛋式的 MC 聊天指令栏：按键盘 T 或 / 唤出，不占用首屏顶部按钮位
  */
 export function initMcChat(world: WorldController): void {
   const bar = document.getElementById('mc-chat-bar');
   const form = document.getElementById('mc-chat-form') as HTMLFormElement | null;
   const input = document.getElementById('mc-chat-input') as HTMLInputElement | null;
   const log = document.getElementById('mc-chat-log');
-  const openBtn = document.getElementById('open-chat-btn');
-  const mobileOpenBtn = document.getElementById('mobile-open-chat-btn');
-  const mobilePanel = document.getElementById('hud-mobile-panel');
   const closeBtn = document.getElementById('close-chat-btn');
 
   if (!bar || !form || !input || !log) return;
@@ -83,7 +79,7 @@ export function initMcChat(world: WorldController): void {
   document.addEventListener('click', (e) => {
     if (!creativeMode) return;
     const target = e.target as HTMLElement;
-    if (target.closest('a, button, input, canvas, .mc-chat, .drawer')) return;
+    if (target.closest('a, button, input, canvas, .mc-chat, .landmark-drawer')) return;
     placeCreativeBlock(e.pageX, e.pageY);
   });
 
@@ -161,11 +157,6 @@ export function initMcChat(world: WorldController): void {
     void handleCommand(val);
   });
 
-  openBtn?.addEventListener('click', () => open('/'));
-  mobileOpenBtn?.addEventListener('click', () => {
-    if (mobilePanel) mobilePanel.hidden = true;
-    open('/');
-  });
   closeBtn?.addEventListener('click', close);
 
   window.addEventListener('keydown', (e) => {

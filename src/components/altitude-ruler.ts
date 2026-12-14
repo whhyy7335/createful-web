@@ -64,6 +64,13 @@ export function initAltitudeRuler(): void {
       btn.classList.toggle('is-active', btn.dataset.stratumTarget === activeId);
     });
 
+    // 滚到最底部页脚时自动淡出海拔标尺，避免遮挡右侧页脚按钮
+    const footer = document.getElementById('about');
+    if (footer) {
+      const fRect = footer.getBoundingClientRect();
+      ruler.classList.toggle('is-hidden-footer', fRect.top < window.innerHeight * 0.72);
+    }
+
     if (yVal <= -60 && !bedrockNotified) {
       bedrockNotified = true;
       showAdvancement('深潜抵达基岩层！', '你已阅览创见四年全剖面 · 点击信标可直返地表', '💎');

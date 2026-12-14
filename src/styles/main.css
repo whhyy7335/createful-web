@@ -6,8 +6,8 @@
 
 html {
   scroll-behavior: smooth;
-  background: var(--bg-obsidian);
-  color: var(--text-primary);
+  background: var(--sand-bg);
+  color: var(--ink-dark);
   font-family: var(--font-sans);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
@@ -16,7 +16,7 @@ html {
 body {
   margin: 0;
   overflow-x: hidden;
-  background: var(--bg-obsidian);
+  background: var(--sand-bg);
 }
 
 img {
@@ -40,7 +40,7 @@ button {
 }
 
 .wrap {
-  width: min(100% - 32px, var(--max-w));
+  width: min(100% - 36px, var(--max-w));
   margin-inline: auto;
 }
 
@@ -50,24 +50,51 @@ button {
   top: 12px;
   z-index: 9999;
   padding: 8px 14px;
-  background: var(--brand-amber);
+  background: var(--amber-bright);
   color: #111;
   font-weight: 700;
+  border-radius: 6px;
 }
 .skip-link:focus {
   left: 12px;
 }
 
-/* ==================== 顶部 HUD 导航 ==================== */
+/* ==================== 顶部浮空导航栏 ==================== */
 .hud-header {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 60;
-  background: linear-gradient(180deg, rgba(8, 12, 20, 0.86) 0%, rgba(8, 12, 20, 0.56) 100%);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  transition: background 0.35s var(--ease-silky), border-color 0.35s, box-shadow 0.35s;
+}
+
+.hud-header.is-scrolled {
+  background: rgba(255, 252, 245, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-warm);
+  box-shadow: 0 4px 20px rgba(42, 34, 27, 0.06);
+}
+
+.hud-header:not(.is-scrolled) {
+  background: linear-gradient(180deg, rgba(255, 252, 245, 0.65) 0%, rgba(255, 252, 245, 0) 100%);
+}
+
+body[data-phase='night'] .hud-header:not(.is-scrolled) {
+  background: linear-gradient(180deg, rgba(12, 16, 28, 0.72) 0%, rgba(12, 16, 28, 0) 100%);
+  color: #f8fafc;
+}
+
+body.is-deep-stratum .hud-header.is-scrolled {
+  background: rgba(16, 21, 32, 0.88);
+  border-bottom-color: var(--border-dark);
+  color: #f3f5f8;
+}
+
+body.is-deep-stratum .hud-header.is-scrolled .ui-btn--soft {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f3f5f8;
 }
 
 .hud-header__inner {
@@ -75,7 +102,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 60px;
+  height: 62px;
 }
 
 .hud-brand {
@@ -83,39 +110,42 @@ button {
   align-items: center;
   gap: 10px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   flex-shrink: 0;
 }
 
 .hud-brand img {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
   image-rendering: pixelated;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
 
 .hud-brand small {
   font-weight: 600;
-  color: var(--brand-amber);
-  font-size: 0.82rem;
+  color: var(--amber);
+  font-size: 0.84rem;
 }
 
 .hud-nav {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .hud-nav a {
-  padding: 6px 10px;
+  padding: 6px 12px;
   font-size: 0.88rem;
-  color: var(--text-secondary);
-  transition: color 0.15s, background 0.15s;
+  font-weight: 600;
+  border-radius: 999px;
+  opacity: 0.84;
+  transition: opacity 0.2s, background 0.2s;
 }
 
 .hud-nav a:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  opacity: 1;
+  background: rgba(120, 95, 65, 0.1);
 }
 
 .hud-actions {
@@ -131,21 +161,25 @@ button {
   height: 38px;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
+  background: rgba(255, 252, 245, 0.85);
+  border: 1px solid var(--border-warm);
+  border-radius: 10px;
+  color: var(--ink-dark);
 }
 
 .hud-mobile-panel {
   position: fixed;
-  top: 60px;
-  left: 0;
-  right: 0;
+  top: 62px;
+  left: 12px;
+  right: 12px;
   z-index: 59;
-  background: rgba(11, 16, 26, 0.96);
-  backdrop-filter: blur(12px);
-  border-bottom: 2px solid var(--brand-amber);
-  padding: 14px 16px 18px;
+  background: rgba(255, 252, 246, 0.97);
+  color: var(--ink-dark);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-warm);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+  padding: 14px;
 }
 
 .hud-mobile-panel ul {
@@ -159,10 +193,11 @@ button {
 
 .hud-mobile-panel li a {
   display: block;
-  padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 0.86rem;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(42, 34, 27, 0.05);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .hud-mobile-panel__actions {
@@ -171,59 +206,72 @@ button {
   gap: 8px;
 }
 
-/* ==================== MC 风格像素按钮 ==================== */
-.mc-btn {
+/* ==================== 按钮系统（温润微立体） ==================== */
+.ui-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 15px;
-  font-size: 0.88rem;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 0.86rem;
   font-weight: 700;
-  color: #111827;
-  background: var(--brand-amber);
-  border: 2px solid #fbbf24;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 2px 2px 0 rgba(0, 0, 0, 0.4);
-  transition: transform 0.1s, filter 0.15s;
+  color: #fff;
+  background: var(--amber);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.26);
+  transition: transform 0.2s var(--ease-silky), background 0.2s, box-shadow 0.2s;
 }
 
-.mc-btn:hover {
-  filter: brightness(1.08);
+.ui-btn:hover {
+  background: #b45309;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(217, 119, 6, 0.34);
 }
 
-.mc-btn:active {
-  transform: translate(1px, 1px);
+.ui-btn:active {
+  transform: translateY(0);
 }
 
-.mc-btn--sm {
-  padding: 6px 11px;
+.ui-btn--sm {
+  padding: 6px 13px;
   font-size: 0.8rem;
 }
 
-.mc-btn--ghost {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.24);
+.ui-btn--soft {
+  color: var(--ink-dark);
+  background: rgba(255, 253, 248, 0.88);
+  border: 1px solid var(--border-warm);
+  box-shadow: 0 2px 8px rgba(42, 34, 27, 0.06);
+}
+
+.ui-btn--soft:hover {
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(42, 34, 27, 0.1);
+}
+
+.ui-btn--dark-soft {
+  color: var(--ink-light);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: none;
 }
 
-.mc-btn--ghost:hover {
-  background: rgba(255, 255, 255, 0.16);
+.ui-btn--dark-soft:hover {
+  background: rgba(255, 255, 255, 0.18);
 }
 
-.mc-btn--beacon {
-  background: linear-gradient(135deg, #5eead4, #2dd4bf);
-  border-color: #99f6e4;
-  color: #042f2e;
+.ui-btn--beacon {
+  background: linear-gradient(135deg, #2dd4bf, #0d9488);
+  box-shadow: 0 6px 20px rgba(45, 212, 191, 0.28);
 }
 
-/* ==================== 首屏 Y=64 3D 主城与聚落沙盘 ==================== */
+/* ==================== 首屏 Y=64：干净空气感浮空文字 + 3D 世界 ==================== */
 .surface-hero {
   position: relative;
   height: 100svh;
   min-height: 640px;
   overflow: hidden;
-  border-bottom: 4px solid #3d2c1e;
 }
 
 .surface-canvas {
@@ -234,108 +282,160 @@ button {
   touch-action: pan-y;
 }
 
-.hero-overlay {
+.hero-floating {
   position: absolute;
-  top: 78px;
-  left: 24px;
+  top: 84px;
+  left: 34px;
   z-index: 12;
-  max-width: 430px;
+  max-width: 440px;
   pointer-events: none;
+  transition: opacity 0.35s var(--ease-silky), transform 0.35s var(--ease-silky);
 }
 
-.hero-overlay__card {
-  pointer-events: auto;
-  padding: 18px 20px;
-  background: var(--hud-bg);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: var(--shadow-pixel);
+body.has-landmark-drawer .hero-floating {
+  opacity: 0;
+  transform: translateY(-10px);
 }
 
 .hero-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(42, 34, 27, 0.12);
   font-size: 0.76rem;
-  letter-spacing: 0.08em;
-  color: var(--brand-beacon);
-  margin-bottom: 6px;
+  font-weight: 700;
+  color: var(--ink-dark);
+  margin-bottom: 10px;
 }
 
 .hero-title {
   margin: 0;
-  font-size: clamp(1.9rem, 3.6vw, 2.7rem);
-  line-height: 1.1;
+  font-size: clamp(2.6rem, 5vw, 3.8rem);
+  line-height: 1.05;
   font-weight: 900;
-  letter-spacing: 0.02em;
-  text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  letter-spacing: 0.04em;
+  color: #1f1a16;
+  text-shadow: 0 2px 18px rgba(255, 255, 255, 0.65);
 }
 
-.hero-title span {
-  color: var(--brand-amber);
+body[data-phase='night'] .hero-title {
+  color: #f8fafc;
+  text-shadow: 0 3px 22px rgba(0, 0, 0, 0.65);
 }
 
-.hero-sub {
-  margin: 8px 0 14px;
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-}
-
-.hero-ip-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.ip-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid var(--brand-amber);
-  color: #fff;
-  font-size: 0.88rem;
+.hero-type-row {
+  margin: 8px 0 4px;
+  font-size: 1.05rem;
   font-weight: 700;
+  color: #92400e;
+  min-height: 1.7em;
 }
 
-.ip-pill:hover {
-  background: rgba(245, 158, 11, 0.18);
+body[data-phase='night'] .hero-type-row {
+  color: #fbbf24;
 }
 
-.ip-pill small {
-  color: var(--brand-amber);
+.hero-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  background: currentColor;
+  margin-left: 3px;
+  vertical-align: -2px;
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+.hero-since {
+  margin: 0 0 14px;
+  font-size: 0.86rem;
+  color: rgba(31, 26, 22, 0.82);
   font-weight: 600;
 }
 
-.pulse-line {
-  display: flex;
+body[data-phase='night'] .hero-since {
+  color: rgba(241, 245, 249, 0.82);
+}
+
+.hero-action-strip {
+  pointer-events: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  padding: 7px 10px;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.86);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(42, 34, 27, 0.14);
+  box-shadow: 0 10px 28px rgba(42, 34, 27, 0.12);
+}
+
+.ip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: #2a221b;
+  color: #fffdf8;
+  border: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  transition: background 0.2s, transform 0.15s;
+}
+
+.ip-chip:hover {
+  background: #3f3328;
+  transform: translateY(-1px);
+}
+
+.ip-chip small {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.hero-pulse-pill {
+  pointer-events: auto;
   margin-top: 10px;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(42, 34, 27, 0.1);
+  font-size: 0.76rem;
+  color: var(--ink-dark);
 }
 
 .pulse-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   background: #94a3b8;
   display: inline-block;
 }
 .pulse-dot[data-state='online'] {
-  background: var(--brand-emerald);
-  box-shadow: 0 0 8px var(--brand-emerald);
+  background: var(--emerald);
+  box-shadow: 0 0 8px var(--emerald);
 }
 .pulse-dot[data-state='offline'] {
-  background: #f87171;
+  background: #ef4444;
 }
 .pulse-dot[data-state='fallback'] {
-  background: var(--brand-amber);
+  background: var(--amber);
 }
 
-/* 3D 空间锚定在主城上方的浮动牌 */
+/* 3D 空间锚定在主城上方的温和指示胶囊 */
 .spawn-float-badge {
   position: absolute;
   z-index: 10;
@@ -343,19 +443,18 @@ button {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 11px;
-  background: rgba(9, 14, 24, 0.82);
-  border: 1px solid rgba(94, 234, 212, 0.55);
-  color: #e2e8f0;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(42, 34, 27, 0.16);
+  color: var(--ink-dark);
   font-size: 0.76rem;
+  font-weight: 600;
   white-space: nowrap;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-  transition: opacity 0.2s;
-}
-
-.spawn-float-badge b {
-  color: var(--brand-beacon);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  transition: opacity 0.25s;
 }
 
 .spawn-float-badge[data-hidden='true'] {
@@ -363,31 +462,59 @@ button {
   pointer-events: none;
 }
 
-/* 3D 悬停路牌 */
+/* 3D 悬停路牌：放在 .surface-hero 内部 position: absolute，绝不会在下滑后浮在屏幕上 */
 .world-tooltip {
-  position: fixed;
-  z-index: 50;
+  position: absolute;
+  z-index: 20;
   pointer-events: none;
-  padding: 7px 11px;
-  background: rgba(10, 14, 22, 0.94);
-  border: 1px solid var(--brand-amber);
-  color: #fff;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 253, 248, 0.95);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(42, 34, 27, 0.16);
+  color: var(--ink-dark);
   font-size: 0.8rem;
-  box-shadow: var(--shadow-pixel);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
   max-width: 240px;
 }
 
 .world-tooltip strong {
   display: block;
-  color: var(--brand-amber);
+  color: var(--amber);
   margin-bottom: 2px;
 }
 
-/* 底部 3D 沙盘控制条 */
+/* 隐藏彩蛋方块（继承 26.9 首屏彩蛋） */
+.egg-block {
+  position: absolute;
+  right: 26px;
+  bottom: 78px;
+  z-index: 11;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: #4e7d36;
+  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.22), 0 4px 10px rgba(0, 0, 0, 0.2);
+  opacity: 0.65;
+  transition: transform 0.2s, opacity 0.2s;
+}
+
+.egg-block:hover {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.egg-block.is-cracked {
+  transform: scale(0.72) rotate(12deg);
+  opacity: 0.25;
+}
+
+/* 底部温润沙盘控制条 */
 .hero-hud-bottom {
   position: absolute;
-  left: 16px;
-  right: 16px;
+  left: 18px;
+  right: 18px;
   bottom: 16px;
   z-index: 14;
   display: flex;
@@ -395,6 +522,7 @@ button {
   justify-content: space-between;
   gap: 10px;
   pointer-events: none;
+  transition: opacity 0.25s;
 }
 
 .hero-hud-bottom > * {
@@ -402,22 +530,26 @@ button {
 }
 
 .hud-hint {
-  padding: 7px 11px;
-  background: var(--hud-bg);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.82);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(42, 34, 27, 0.12);
   font-size: 0.76rem;
-  color: var(--text-secondary);
+  color: var(--ink-muted);
   white-space: nowrap;
 }
 
 .landmark-bar {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 5px;
-  background: var(--hud-bg);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 253, 248, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(42, 34, 27, 0.14);
+  box-shadow: 0 8px 24px rgba(42, 34, 27, 0.1);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -428,124 +560,123 @@ button {
 }
 
 .lm-pill {
-  padding: 6px 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
   font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-weight: 700;
+  color: var(--ink-dark);
   background: transparent;
-  border: 1px solid transparent;
+  border: 0;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition: background 0.2s, color 0.2s;
 }
 
 .lm-pill:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(42, 34, 27, 0.08);
 }
 
 .lm-pill.is-active {
-  background: var(--brand-amber);
-  color: #111;
-  font-weight: 800;
+  background: var(--ink-dark);
+  color: #fffdf8;
 }
 
 .lm-pill--village {
-  border-left: 2px solid rgba(94, 234, 212, 0.5);
+  color: #0f766e;
+}
+
+.lm-pill--village.is-active {
+  background: #0f766e;
+  color: #fff;
 }
 
 .hud-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
 .phase-group,
 .zoom-group {
   display: inline-flex;
-  background: var(--hud-bg);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 3px;
+  background: rgba(255, 253, 248, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(42, 34, 27, 0.14);
 }
 
 .phase-btn,
 .zoom-btn {
-  padding: 7px 10px;
-  font-size: 0.78rem;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.76rem;
   font-weight: 700;
-  color: var(--text-secondary);
+  color: var(--ink-muted);
   background: transparent;
   border: 0;
-}
-
-.zoom-btn {
-  color: #fff;
-}
-
-.zoom-btn + .zoom-btn {
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background 0.2s, color 0.2s;
 }
 
 .phase-btn.is-active {
-  background: rgba(245, 158, 11, 0.25);
-  color: var(--brand-amber);
+  background: var(--amber);
+  color: #fff;
 }
 
-.dive-cue {
-  position: absolute;
-  left: 50%;
-  bottom: 72px;
-  transform: translateX(-50%);
-  z-index: 12;
-  padding: 5px 12px;
-  background: rgba(9, 14, 24, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: var(--text-secondary);
-  font-size: 0.76rem;
-  animation: bob 2.2s ease-in-out infinite;
+.zoom-btn {
+  color: var(--ink-dark);
 }
 
-@keyframes bob {
-  0%, 100% { transform: translate(-50%, 0); }
-  50% { transform: translate(-50%, 5px); }
+.zoom-btn:hover {
+  background: rgba(42, 34, 27, 0.08);
 }
 
-/* ==================== 右侧聚落详情滑出抽屉 ==================== */
+/* ==================== 丝滑右侧滑出详情抽屉（温润纸卡风） ==================== */
 .landmark-drawer {
   position: fixed;
-  top: 72px;
-  right: 16px;
-  bottom: 76px;
-  width: min(390px, calc(100vw - 32px));
+  top: 76px;
+  right: 18px;
+  bottom: 78px;
+  width: min(390px, calc(100vw - 36px));
   z-index: 55;
-  background: rgba(13, 18, 29, 0.96);
-  backdrop-filter: blur(14px);
-  border: 2px solid rgba(245, 158, 11, 0.55);
-  box-shadow: -8px 10px 30px rgba(0, 0, 0, 0.55);
+  background: rgba(255, 252, 246, 0.96);
+  color: var(--ink-dark);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-warm);
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  opacity: 0;
+  transform: translateX(24px);
+  pointer-events: none;
+  transition: opacity 0.32s var(--ease-silky), transform 0.32s var(--ease-silky);
 }
 
-.landmark-drawer[hidden] {
-  display: none;
+.landmark-drawer.is-open {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
 }
 
 .landmark-drawer__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border-warm);
 }
 
 .landmark-drawer__badge {
   font-size: 0.74rem;
-  color: var(--brand-beacon);
+  font-weight: 700;
+  color: #0f766e;
 }
 
 .landmark-drawer__body {
-  padding: 16px;
+  padding: 18px;
   overflow-y: auto;
   flex: 1;
 }
@@ -554,8 +685,9 @@ button {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
   margin-bottom: 14px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
 }
 
 .landmark-drawer__body h3 {
@@ -564,17 +696,17 @@ button {
 }
 
 .landmark-drawer__body p {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-size: 0.9rem;
-  color: var(--text-secondary);
+  color: var(--ink-muted);
 }
 
 .landmark-drawer__meta {
   display: grid;
   gap: 6px;
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-subtle);
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(42, 34, 27, 0.05);
   font-size: 0.82rem;
   margin-bottom: 12px;
 }
@@ -586,15 +718,15 @@ button {
 }
 
 .tag-chip {
-  padding: 3px 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
   font-size: 0.74rem;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #fcd34d;
+  font-weight: 600;
+  background: rgba(217, 119, 6, 0.12);
+  color: #92400e;
 }
 
-/* ==================== 响应式断点 ==================== */
-@media (max-width: 1060px) {
+@media (max-width: 1080px) {
   .hud-nav,
   .hud-actions {
     display: none;
@@ -608,14 +740,11 @@ button {
 }
 
 @media (max-width: 640px) {
-  .hero-overlay {
-    left: 12px;
-    right: 12px;
-    top: 70px;
+  .hero-floating {
+    left: 16px;
+    right: 16px;
+    top: 72px;
     max-width: none;
-  }
-  .hero-overlay__card {
-    padding: 13px 14px;
   }
   .hero-hud-bottom {
     left: 10px;
@@ -627,7 +756,7 @@ button {
   .hud-controls {
     justify-content: space-between;
   }
-  .dive-cue {
+  .egg-block {
     display: none;
   }
   .landmark-drawer {
@@ -638,8 +767,11 @@ button {
     width: auto;
     max-height: 52svh;
     z-index: 65;
+    transform: translateY(20px);
   }
-  body.has-landmark-drawer .hero-overlay,
+  .landmark-drawer.is-open {
+    transform: translateY(0);
+  }
   body.has-landmark-drawer .hero-hud-bottom {
     opacity: 0;
     pointer-events: none;

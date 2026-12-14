@@ -12,29 +12,82 @@ export interface WorldController {
   setDayPhase: (phase: DayPhase) => void;
   getDayPhase: () => DayPhase;
   zoomBy: (delta: number) => void;
-  getTotalBlocks: () => number;
   destroy: () => void;
 }
 
 interface WorldCallbacks {
-  onHoverLandmark: (landmark: LandmarkData | null, screenX: number, screenY: number) => void;
+  onHoverLandmark: (landmark: LandmarkData | null, clientX: number, clientY: number) => void;
   onSelectLandmark: (landmark: LandmarkData | null) => void;
   onSpawnBadgeProject: (x: number, y: number, visible: boolean) => void;
   onPhaseChange?: (phase: DayPhase) => void;
 }
 
-const DEFAULT_CAM_POS = new THREE.Vector3(38, 30, 44);
-const DEFAULT_TARGET = new THREE.Vector3(0, 4, 0);
+const DEFAULT_CAM_POS = new THREE.Vector3(36, 29, 45);
+const DEFAULT_TARGET = new THREE.Vector3(-6, 3.5, 2);
 
-/**
- * 依据当前本地小时给出默认昼夜阶段，与旧版时间感保持一致。
- */
-export function getInitialDayPhase(): DayPhase {
-  const h = new Date().getHours();
-  if (h >= 19 || h < 6) return 'night';
-  if (h >= 17 || h === 6) return 'dusk';
-  return 'day';
+interface PhaseTheme {
+  skyTop: THREE.Color;
+  skyHorizon: THREE.Color;
+  fogDensity: number;
+  hemiSky: THREE.Color;
+  hemiGround: THREE.Color;
+  hemiInt: number;
+  sunColor: THREE.Color;
+  sunInt: number;
+  sunPos: THREE.Vector3;
+  lampEmissive: number;
+  beaconOpacity: number;
+  starOpacity: number;
+  cloudColor: THREE.Color;
 }
+
+const THEMES: Record<DayPhase, PhaseTheme> = {
+  day: {
+    skyTop: new THREE.Color(0x529ee0),
+    skyHorizon: new THREE.Color(0xf6ecd8),
+    fogDensity: 0.0036,
+    hemiSky: new THREE.Color(0xe6f4ff),
+    hemiGround: new THREE.Color(0x566147),
+    hemiInt: 1.05,
+    sunColor: new THREE.Color(0xfff5dc),
+    sunInt: 1.65,
+    sunPos: new THREE.Vector3(48, 68, 34),
+    lampEmissive: 0.22,
+    beaconOpacity: 0.34,
+    starOpacity: 0,
+    cloudColor: new THREE.Color(0xffffff),
+  },
+  dusk: {
+    skyTop: new THREE.Color(0x3a476e),
+    skyHorizon: new THREE.Color(0xea9363),
+    fogDensity: 0.0046,
+    hemiSky: new THREE.Color(0xffb58a),
+    hemiGround: new THREE.Color(0x302633),
+    hemiInt: 0.78,
+    sunColor: new THREE.Color(0xff8e47),
+    sunInt: 1.38,
+    sunPos: new THREE.Vector3(-62, 24, 38),
+    lampEmissive: 1.45,
+    beaconOpacity: 0.65,
+    starOpacity: 0.35,
+    cloudColor: new THREE.Color(0xffcfa8),
+  },
+  night: {
+    skyTop: new THREE.Color(0x090f20),
+    skyHorizon: new THREE.Color(0x1b2742),
+    fogDensity: 0.0052,
+    hemiSky: new THREE.Color(0x415b99),
+    hemiGround: new THREE.Color(0x0c111c),
+    hemiInt: 0.5,
+    sunColor: new THREE.Color(0x8cb8ff),
+    sunInt: 0.62,
+    sunPos: new THREE.Vector3(-35, 55, -40),
+    lampEmissive: 2.15,
+    beaconOpacity: 0.85,
+    starOpacity: 0.92,
+    cloudColor: new THREE.Color(0x2a395c),
+  },
+};
 
 export function createVoxelWorld(
   container: HTMLElement,
@@ -44,7 +97,7 @@ export function createVoxelWorld(
   const height = container.clientHeight || window.innerHeight;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 360);
+  const camera = new THREE.PerspectiveCamera(41, width / height, 0.5, 380);
   camera.position.copy(DEFAULT_CAM_POS);
 
   const renderer = new THREE.WebGLRenderer({
@@ -56,34 +109,86 @@ export function createVoxelWorld(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.06;
   container.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(DEFAULT_TARGET);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.06;
+  controls.dampingFactor = 0.055;
   controls.enablePan = false;
-  // 不劫持默认鼠标滚轮，避免阻碍页面往下滑入地层；缩放由 +/- 按钮或 Ctrl+滚轮控制
-  controls.enableZoom = false;
+  controls.enableZoom = false; // 滚轮自然下滑进地层，缩放用 +/- 或 Ctrl+滚轮
   controls.minDistance = 16;
   controls.maxDistance = 105;
-  controls.minPolarAngle = 0.22;
+  controls.minPolarAngle = 0.24;
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
   controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.28;
+  controls.autoRotateSpeed = 0.24;
 
-  // 环境光照系统
-  const hemiLight = new THREE.HemisphereLight(0xdff2ff, 0x3b4d33, 0.9);
+  // 默认采用暖阳白昼开场，一眼看清主城与村庄建筑细节
+  let targetPhase: DayPhase = 'day';
+  const curTheme = {
+    skyTop: THEMES.day.skyTop.clone(),
+    skyHorizon: THEMES.day.skyHorizon.clone(),
+    fogDensity: THEMES.day.fogDensity,
+    hemiSky: THEMES.day.hemiSky.clone(),
+    hemiGround: THEMES.day.hemiGround.clone(),
+    hemiInt: THEMES.day.hemiInt,
+    sunColor: THEMES.day.sunColor.clone(),
+    sunInt: THEMES.day.sunInt,
+    sunPos: THEMES.day.sunPos.clone(),
+    lampEmissive: THEMES.day.lampEmissive,
+    beaconOpacity: THEMES.day.beaconOpacity,
+    starOpacity: THEMES.day.starOpacity,
+    cloudColor: THEMES.day.cloudColor.clone(),
+  };
+
+  scene.fog = new THREE.FogExp2(curTheme.skyHorizon.getHex(), curTheme.fogDensity);
+
+  // 程序化渐变天空穹顶（天顶到地平线的柔和渐变）
+  const skyUniforms = {
+    uTopColor: { value: curTheme.skyTop },
+    uHorizonColor: { value: curTheme.skyHorizon },
+  };
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(220, 24, 16),
+    new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTopColor;
+        uniform vec3 uHorizonColor;
+        varying vec3 vWorldPos;
+        void main() {
+          float h = normalize(vWorldPos).y;
+          float t = pow(clamp(h * 1.35 + 0.08, 0.0, 1.0), 0.72);
+          gl_FragColor = vec4(mix(uHorizonColor, uTopColor, t), 1.0);
+        }
+      `,
+    })
+  );
+  scene.add(skyDome);
+
+  // 光照系统
+  const hemiLight = new THREE.HemisphereLight(curTheme.hemiSky, curTheme.hemiGround, curTheme.hemiInt);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfff4d6, 1.5);
-  sunLight.position.set(45, 65, 32);
+  const sunLight = new THREE.DirectionalLight(curTheme.sunColor, curTheme.sunInt);
+  sunLight.position.copy(curTheme.sunPos);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 180;
-  const d = 62;
+  sunLight.shadow.camera.far = 185;
+  const d = 64;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
@@ -91,7 +196,7 @@ export function createVoxelWorld(
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight);
 
-  // 搭建主城 + 周围最新平原村庄
+  // 搭建主城 + 外围最新平原村庄
   const vb = new VoxelBuilder();
   buildMainCity(vb);
   const villageAnim: AnimatedVillageParts = buildSurroundingVillages(vb);
@@ -106,52 +211,52 @@ export function createVoxelWorld(
   const beaconMat = new THREE.MeshBasicMaterial({
     color: 0xe6faff,
     transparent: true,
-    opacity: 0.48,
+    opacity: curTheme.beaconOpacity,
     depthWrite: false,
   });
   const beaconBeam = new THREE.Mesh(new THREE.BoxGeometry(0.42, 68, 0.42), beaconMat);
   beaconBeam.position.set(0, 35, 0);
   scene.add(beaconBeam);
 
-  // 方块云朵
+  // 柔和方块云朵
   const cloudGroup = new THREE.Group();
   const cloudMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
+    color: curTheme.cloudColor,
     roughness: 1,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.88,
   });
   for (let i = 0; i < 10; i++) {
     const cloud = new THREE.Mesh(
-      new THREE.BoxGeometry(8 + (i % 3) * 4, 1.2, 5 + (i % 2) * 3),
+      new THREE.BoxGeometry(9 + (i % 3) * 4, 1.1, 5 + (i % 2) * 3),
       cloudMat
     );
     const angle = (i / 10) * Math.PI * 2;
-    const rad = 34 + (i % 3) * 14;
+    const rad = 36 + (i % 3) * 14;
     cloud.position.set(Math.cos(angle) * rad, 38 + (i % 3) * 3, Math.sin(angle) * rad);
-    cloud.userData = { speed: 0.35 + (i % 3) * 0.15, offset: i * 1.7 };
+    cloud.userData = { speed: 0.3 + (i % 3) * 0.14, offset: i * 1.7 };
     cloudGroup.add(cloud);
   }
   scene.add(cloudGroup);
 
-  // 夜晚星空点
+  // 夜晚星空
   const starCount = 260;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const theta = Math.random() * Math.PI * 2;
     const phi = Math.random() * Math.PI * 0.42;
-    const r = 135;
+    const r = 145;
     starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-    starPos[i * 3 + 1] = r * Math.cos(phi) + 10;
+    starPos[i * 3 + 1] = r * Math.cos(phi) + 12;
     starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.1, transparent: true, opacity: 0 });
+  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.15, transparent: true, opacity: 0 });
   const stars = new THREE.Points(starGeo, starMat);
   scene.add(stars);
 
-  // 聚落/地标交互隐形碰撞盒 + 悬浮高亮描边
+  // 聚落/地标碰撞盒（隐形） + 柔和地面指示圆环（替代生硬线框）
   const hitboxes: THREE.Mesh[] = [];
   const hitboxGeo = new THREE.BoxGeometry(1, 1, 1);
   const hitboxMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -165,92 +270,37 @@ export function createVoxelWorld(
     hitboxes.push(mesh);
   }
 
-  // 3D 悬停/选中金色高亮外框
-  const highlightEdges = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
-    new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.9 })
-  );
-  highlightEdges.visible = false;
-  scene.add(highlightEdges);
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: 0xfbbf24,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+  });
+  const groundRing = new THREE.Mesh(new THREE.RingGeometry(0.84, 1.0, 48), ringMat);
+  groundRing.rotation.x = -Math.PI / 2;
+  groundRing.position.y = 0.62;
+  groundRing.visible = false;
+  scene.add(groundRing);
 
-  // 昼夜色彩主题配置
-  const phaseConfigs: Record<
-    DayPhase,
-    {
-      sky: number;
-      fogDensity: number;
-      hemiSky: number;
-      hemiGround: number;
-      hemiInt: number;
-      sunColor: number;
-      sunInt: number;
-      lampEmissive: number;
-      beaconOpacity: number;
-      starOpacity: number;
+  function showGroundRing(lm: LandmarkData | null): void {
+    if (!lm) {
+      groundRing.visible = false;
+      return;
     }
-  > = {
-    day: {
-      sky: 0x87c8f2,
-      fogDensity: 0.0042,
-      hemiSky: 0xdff2ff,
-      hemiGround: 0x3b4d33,
-      hemiInt: 1.0,
-      sunColor: 0xfff6dc,
-      sunInt: 1.55,
-      lampEmissive: 0.25,
-      beaconOpacity: 0.36,
-      starOpacity: 0,
-    },
-    dusk: {
-      sky: 0xd67c52,
-      fogDensity: 0.0052,
-      hemiSky: 0xffb38a,
-      hemiGround: 0x2a2330,
-      hemiInt: 0.72,
-      sunColor: 0xff8a3d,
-      sunInt: 1.3,
-      lampEmissive: 1.35,
-      beaconOpacity: 0.65,
-      starOpacity: 0.35,
-    },
-    night: {
-      sky: 0x0b1224,
-      fogDensity: 0.0058,
-      hemiSky: 0x3a528a,
-      hemiGround: 0x0b101a,
-      hemiInt: 0.45,
-      sunColor: 0x8ab4ff,
-      sunInt: 0.55,
-      lampEmissive: 2.1,
-      beaconOpacity: 0.85,
-      starOpacity: 0.92,
-    },
-  };
+    const radius = Math.max(lm.hitbox.size[0], lm.hitbox.size[2]) * 0.56;
+    groundRing.position.set(lm.coords[0], 0.62, lm.coords[2]);
+    groundRing.scale.set(radius, radius, 1);
+    groundRing.visible = true;
+  }
 
-  let currentPhase: DayPhase = getInitialDayPhase();
-  scene.background = new THREE.Color(phaseConfigs[currentPhase].sky);
-  scene.fog = new THREE.FogExp2(phaseConfigs[currentPhase].sky, phaseConfigs[currentPhase].fogDensity);
-
-  function applyPhase(phase: DayPhase): void {
-    currentPhase = phase;
-    const cfg = phaseConfigs[phase];
-    scene.background = new THREE.Color(cfg.sky);
-    (scene.fog as THREE.FogExp2).color.setHex(cfg.sky);
-    (scene.fog as THREE.FogExp2).density = cfg.fogDensity;
-    hemiLight.color.setHex(cfg.hemiSky);
-    hemiLight.groundColor.setHex(cfg.hemiGround);
-    hemiLight.intensity = cfg.hemiInt;
-    sunLight.color.setHex(cfg.sunColor);
-    sunLight.intensity = cfg.sunInt;
-    compiled.lampMaterial.emissiveIntensity = cfg.lampEmissive;
-    beaconMat.opacity = cfg.beaconOpacity;
-    starMat.opacity = cfg.starOpacity;
-    cloudMat.color.setHex(phase === 'night' ? 0x2c3b5e : phase === 'dusk' ? 0xffcaa6 : 0xffffff);
+  function setDayPhase(phase: DayPhase): void {
+    targetPhase = phase;
     callbacks.onPhaseChange?.(phase);
   }
-  applyPhase(currentPhase);
+  setDayPhase('day');
 
-  // 相机平滑飞向目标状态
+  // 平滑镜头飞向
   let flyProgress = 1;
   const flyFromPos = new THREE.Vector3();
   const flyToPos = new THREE.Vector3();
@@ -260,6 +310,7 @@ export function createVoxelWorld(
 
   function focusLandmark(id: string | null): void {
     selectedId = id;
+    callbacks.onHoverLandmark(null, 0, 0);
     if (!id) {
       flyFromPos.copy(camera.position);
       flyFromTarget.copy(controls.target);
@@ -267,7 +318,7 @@ export function createVoxelWorld(
       flyToTarget.copy(DEFAULT_TARGET);
       flyProgress = 0;
       controls.autoRotate = true;
-      highlightEdges.visible = false;
+      showGroundRing(null);
       callbacks.onSelectLandmark(null);
       return;
     }
@@ -284,13 +335,10 @@ export function createVoxelWorld(
     );
     flyProgress = 0;
     controls.autoRotate = false;
-    highlightEdges.position.set(...lm.hitbox.center);
-    highlightEdges.scale.set(...lm.hitbox.size);
-    highlightEdges.visible = true;
+    showGroundRing(lm);
     callbacks.onSelectLandmark(lm);
   }
 
-  // 射线检测：悬停提示与点击聚焦
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let downX = 0;
@@ -303,10 +351,20 @@ export function createVoxelWorld(
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   }
 
+  function clearHover(): void {
+    if (hoveredId) {
+      hoveredId = null;
+      renderer.domElement.style.cursor = 'grab';
+      if (!selectedId) showGroundRing(null);
+    }
+    callbacks.onHoverLandmark(null, 0, 0);
+  }
+
   function onPointerDown(e: PointerEvent): void {
     downX = e.clientX;
     downY = e.clientY;
     controls.autoRotate = false;
+    clearHover();
   }
 
   function onPointerMove(e: PointerEvent): void {
@@ -318,19 +376,10 @@ export function createVoxelWorld(
       const lm = hits[0].object.userData.landmark as LandmarkData;
       hoveredId = lm.id;
       renderer.domElement.style.cursor = 'pointer';
-      if (!selectedId) {
-        highlightEdges.position.set(...lm.hitbox.center);
-        highlightEdges.scale.set(...lm.hitbox.size);
-        highlightEdges.visible = true;
-      }
+      if (!selectedId) showGroundRing(lm);
       callbacks.onHoverLandmark(lm, e.clientX, e.clientY);
     } else {
-      if (hoveredId) {
-        hoveredId = null;
-        renderer.domElement.style.cursor = 'grab';
-        if (!selectedId) highlightEdges.visible = false;
-        callbacks.onHoverLandmark(null, e.clientX, e.clientY);
-      }
+      clearHover();
     }
   }
 
@@ -346,7 +395,6 @@ export function createVoxelWorld(
     }
   }
 
-  // 允许 Ctrl + 滚轮缩放，普通滚轮留给浏览器自然下潜
   function onWheel(e: WheelEvent): void {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
@@ -360,23 +408,13 @@ export function createVoxelWorld(
     camera.position.copy(controls.target).add(dir);
   }
 
-  function onPointerLeave(): void {
-    if (hoveredId) {
-      hoveredId = null;
-      renderer.domElement.style.cursor = 'grab';
-      if (!selectedId) highlightEdges.visible = false;
-      callbacks.onHoverLandmark(null, 0, 0);
-    }
-  }
-
   renderer.domElement.style.cursor = 'grab';
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('pointerup', onPointerUp);
-  renderer.domElement.addEventListener('pointerleave', onPointerLeave);
+  renderer.domElement.addEventListener('pointerleave', clearHover);
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
-  // 窗口自适应
   function onResize(): void {
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
@@ -386,17 +424,17 @@ export function createVoxelWorld(
   }
   window.addEventListener('resize', onResize);
 
-  // 视口外自动暂停渲染，保障滚入地下矿洞后 0 GPU 占用
   let isVisible = true;
   const observer = new IntersectionObserver(
     (entries) => {
       isVisible = entries[0]?.isIntersecting ?? true;
+      if (!isVisible) clearHover();
     },
     { threshold: 0.02 }
   );
   observer.observe(container);
 
-  const spawnAnchor = new THREE.Vector3(0, 12, 0);
+  const spawnAnchor = new THREE.Vector3(0, 12.5, 0);
   const projVec = new THREE.Vector3();
   let rafId = 0;
   let lastTime = performance.now();
@@ -408,8 +446,42 @@ export function createVoxelWorld(
 
     if (!isVisible) return;
 
+    // 丝滑昼夜状态插值（约 0.8s 顺滑过渡）
+    const goal = THEMES[targetPhase];
+    const alpha = Math.min(1, dt * 3.6);
+    curTheme.skyTop.lerp(goal.skyTop, alpha);
+    curTheme.skyHorizon.lerp(goal.skyHorizon, alpha);
+    curTheme.fogDensity = THREE.MathUtils.lerp(curTheme.fogDensity, goal.fogDensity, alpha);
+    curTheme.hemiSky.lerp(goal.hemiSky, alpha);
+    curTheme.hemiGround.lerp(goal.hemiGround, alpha);
+    curTheme.hemiInt = THREE.MathUtils.lerp(curTheme.hemiInt, goal.hemiInt, alpha);
+    curTheme.sunColor.lerp(goal.sunColor, alpha);
+    curTheme.sunInt = THREE.MathUtils.lerp(curTheme.sunInt, goal.sunInt, alpha);
+    curTheme.sunPos.lerp(goal.sunPos, alpha);
+    curTheme.lampEmissive = THREE.MathUtils.lerp(curTheme.lampEmissive, goal.lampEmissive, alpha);
+    curTheme.beaconOpacity = THREE.MathUtils.lerp(curTheme.beaconOpacity, goal.beaconOpacity, alpha);
+    curTheme.starOpacity = THREE.MathUtils.lerp(curTheme.starOpacity, goal.starOpacity, alpha);
+    curTheme.cloudColor.lerp(goal.cloudColor, alpha);
+
+    (scene.fog as THREE.FogExp2).color.copy(curTheme.skyHorizon);
+    (scene.fog as THREE.FogExp2).density = curTheme.fogDensity;
+    hemiLight.color.copy(curTheme.hemiSky);
+    hemiLight.groundColor.copy(curTheme.hemiGround);
+    hemiLight.intensity = curTheme.hemiInt;
+    sunLight.color.copy(curTheme.sunColor);
+    sunLight.intensity = curTheme.sunInt;
+    sunLight.position.copy(curTheme.sunPos);
+    compiled.lampMaterial.emissiveIntensity = curTheme.lampEmissive;
+    beaconMat.opacity = curTheme.beaconOpacity;
+    starMat.opacity = curTheme.starOpacity;
+    cloudMat.color.copy(curTheme.cloudColor);
+
+    if (groundRing.visible) {
+      ringMat.opacity = 0.45 + 0.25 * Math.sin(now * 0.004);
+    }
+
     if (flyProgress < 1) {
-      flyProgress = Math.min(1, flyProgress + dt * 1.45);
+      flyProgress = Math.min(1, flyProgress + dt * 1.35);
       const ease = 1 - Math.pow(1 - flyProgress, 3);
       camera.position.lerpVectors(flyFromPos, flyToPos, ease);
       controls.target.lerpVectors(flyFromTarget, flyToTarget, ease);
@@ -417,29 +489,23 @@ export function createVoxelWorld(
 
     controls.update();
 
-    // 风车转动
     villageAnim.windmillBlades.rotation.z -= dt * 0.65;
-
-    // 铁匠铺烟囱方块烟尘上升
     for (const puff of villageAnim.smokePuffs) {
       const t = ((now / 1000) * puff.speed + puff.phase) % 5;
       puff.mesh.position.y = puff.baseY + t;
       puff.mesh.scale.setScalar(0.55 + t * 0.12);
     }
-
-    // 云朵缓慢漂流
     for (const child of cloudGroup.children) {
       const { speed, offset } = child.userData as { speed: number; offset: number };
       child.position.x += Math.sin(now * 0.00015 + offset) * speed * dt;
     }
 
-    // 投影主城中央上方状态牌的 2D 坐标
     projVec.copy(spawnAnchor).project(camera);
     const w = container.clientWidth;
     const h = container.clientHeight;
     const sx = (projVec.x * 0.5 + 0.5) * w;
     const sy = (-projVec.y * 0.5 + 0.5) * h;
-    const inFront = projVec.z < 1 && sx > 40 && sx < w - 40 && sy > 60 && sy < h - 90;
+    const inFront = projVec.z < 1 && sx > 60 && sx < w - 60 && sy > 70 && sy < h - 90;
     callbacks.onSpawnBadgeProject(sx, sy, inFront && !selectedId);
 
     renderer.render(scene, camera);
@@ -448,10 +514,9 @@ export function createVoxelWorld(
 
   return {
     focusLandmark,
-    setDayPhase: applyPhase,
-    getDayPhase: () => currentPhase,
+    setDayPhase,
+    getDayPhase: () => targetPhase,
     zoomBy,
-    getTotalBlocks: () => compiled.totalBlocks,
     destroy: () => {
       cancelAnimationFrame(rafId);
       observer.disconnect();
@@ -459,7 +524,7 @@ export function createVoxelWorld(
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
-      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
+      renderer.domElement.removeEventListener('pointerleave', clearHover);
       renderer.domElement.removeEventListener('wheel', onWheel);
       controls.dispose();
       renderer.dispose();
