@@ -1,5 +1,3 @@
-import { showAdvancement } from './toast';
-
 export interface StratumStop {
   id: string;
   yLabel: string;
@@ -39,8 +37,6 @@ export function initAltitudeRuler(): void {
     });
   });
 
-  let bedrockNotified = false;
-
   const update = () => {
     const scrollTop = window.scrollY;
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
@@ -69,11 +65,6 @@ export function initAltitudeRuler(): void {
     if (footer) {
       const fRect = footer.getBoundingClientRect();
       ruler.classList.toggle('is-hidden-footer', fRect.top < window.innerHeight * 0.72);
-    }
-
-    if (yVal <= -60 && !bedrockNotified) {
-      bedrockNotified = true;
-      showAdvancement('深潜抵达基岩层！', '你已阅览创见四年全剖面 · 点击信标可直返地表', '💎');
     }
   };
 

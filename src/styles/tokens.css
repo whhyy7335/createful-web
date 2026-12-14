@@ -10,37 +10,41 @@
   --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* 动态时间驱动色（0% 深夜 <-> 100% 白昼） */
-  --sand-bg: color-mix(in oklab, #171c28, #f6f0e4 var(--daylight));
-  --sand-bg-deep: color-mix(in oklab, #131823, #ede4d3 var(--daylight));
-  --paper-card: color-mix(in oklab, #1d2433, #fffdf8 var(--daylight));
-  --story-paper-bg: color-mix(in oklab, #1d2433, #faf4e8 var(--daylight));
+  /* 每一层独立的白昼/深夜动态基底色（0% 深夜 <-> 100% 白昼），确保夜晚各层也绝不撞色 */
+  --stratum-dirt-bg: color-mix(in oklab, #2b231c, #f3ead8 var(--daylight));
+  --stratum-redstone-bg: color-mix(in oklab, #201a1f, #e6e0d6 var(--daylight));
+  --stratum-deepslate-bg: color-mix(in oklab, #171b24, #262b36 var(--daylight));
+  --stratum-story-bg: color-mix(in oklab, #161820, #232028 var(--daylight));
+  --stratum-sculk-bg: #07161c;
+  --stratum-team-bg: #141022;
+  --stratum-bedrock-bg: #07080c;
+
+  --sand-bg: var(--stratum-dirt-bg);
+  --sand-bg-deep: var(--stratum-redstone-bg);
+  --paper-card: color-mix(in oklab, #1e222c, #fffdf8 var(--daylight));
+  --story-paper-bg: color-mix(in oklab, #1d212b, #faf4e8 var(--daylight));
 
   --ink-dark: color-mix(in oklab, #edf1f7, #2a221b var(--daylight));
-  --ink-muted: color-mix(in oklab, #a3b0c4, #685c51 var(--daylight));
-  --border-warm: color-mix(in oklab, rgba(255, 255, 255, 0.12), rgba(42, 34, 27, 0.11) var(--daylight));
+  --ink-muted: color-mix(in oklab, #a8b3c7, #685c51 var(--daylight));
+  --border-warm: color-mix(in oklab, rgba(255, 255, 255, 0.13), rgba(42, 34, 27, 0.12) var(--daylight));
 
   --hud-surface: color-mix(in oklab, rgba(17, 22, 34, 0.86), rgba(255, 252, 246, 0.88) var(--daylight));
   --hud-text: color-mix(in oklab, #f1f5f9, #2a221b var(--daylight));
   --shadow-warm: 0 12px 32px rgba(0, 0, 0, 0.12);
 
-  /* 深层暮色与基岩层 */
-  --slate-bg: color-mix(in oklab, #111520, #222632 var(--daylight));
-  --indigo-bg: #161b26;
-  --deep-bg: #111520;
-  --obsidian-bg: #0c0f17;
-  --card-dark: rgba(25, 31, 45, 0.92);
-  --border-dark: rgba(255, 255, 255, 0.11);
+  --card-dark: rgba(24, 29, 42, 0.88);
+  --border-dark: rgba(255, 255, 255, 0.12);
 
   --ink-light: #f3f5f8;
   --ink-light-muted: #b4bece;
 
-  /* 品牌与红石点缀色 */
+  /* 品牌与矿石点缀色 */
   --amber: #d97706;
   --amber-bright: #f59e0b;
   --emerald: #10b981;
   --beacon: #2dd4bf;
   --redstone: #ef4444;
+  --amethyst: #c084fc;
 
   --ease-silky: cubic-bezier(0.22, 1, 0.36, 1);
   --day-dur: 1.4s;

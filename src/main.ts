@@ -15,6 +15,7 @@ import {
 import { createVoxelWorld } from './scene/world';
 import { copyServerIp, initServerPulse } from './components/server-status';
 import { initAltitudeRuler, STRATA } from './components/altitude-ruler';
+import { initStrataMachines } from './components/strata-machines';
 import { initSkinCubes } from './components/skin-cube';
 import { initGalleryLightbox } from './components/lightbox';
 import { initMcChat } from './components/mc-chat';
@@ -351,6 +352,7 @@ function bootstrap(): void {
   initCountUp();
   initHeaderScrollTheme();
   initMobileMenu();
+  initStrataMachines();
   initWorldHud();
   void initServerPulse();
 
