@@ -9,6 +9,7 @@ import {
   type TexMap,
 } from './pixel-textures';
 import { TntBlock } from './tnt-block';
+import { GlassPane } from './glass-pane';
 
 /**
  * 地层背景机关（逐格像素方块，随页面滚动驱动）：
@@ -329,6 +330,7 @@ class RedstoneWall extends MachineLayer {
   private position = -1;
   private target = 0;
   private tnt: TntBlock[] = [];
+  private glass?: GlassPane;
   readonly tntStops = [0, 0];
 
   hasBurst(featuredOnly = false): boolean {
@@ -563,6 +565,7 @@ class RedstoneWall extends MachineLayer {
       this.tnt.push(new TntBlock(c % cols, Math.floor(c / cols), trigger, main || c === branch));
       if (main || c === branch) this.tntStops[main ? 0 : 1] = this.clock[Math.ceil(trigger)];
     }
+    this.glass = new GlassPane(this.viewW, this.wrapper.clientHeight, cell, this.tnt);
 
     // 红石粉连接方向（上1 右2 下4 左8）
     for (let y = 0; y < rows; y++) {
@@ -686,6 +689,7 @@ class RedstoneWall extends MachineLayer {
         block.draw(this.ctx, this.tex, C, this.offsetY, time);
       }
     }
+    this.glass?.draw(this.ctx, this.offsetY, time);
   }
 
   private drawComp(

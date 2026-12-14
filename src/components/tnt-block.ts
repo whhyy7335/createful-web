@@ -48,6 +48,11 @@ export class TntBlock {
     return this.litAt !== null && Number.isFinite(this.litAt);
   }
 
+  /** 玻璃和烟团共用爆炸时刻。未触发时为负无穷，动画结束后为正无穷。 */
+  burstAge(time: number): number {
+    return this.litAt === null ? -Infinity : time - this.litAt - PRIME;
+  }
+
   draw(ctx: CanvasRenderingContext2D, tex: TexMap, cell: number, offsetY: number, time: number): void {
     const age = this.litAt === null ? -1 : time - this.litAt;
     ctx.save();

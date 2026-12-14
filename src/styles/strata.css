@@ -141,7 +141,7 @@ body.is-deep-stratum .altitude-ruler {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='14' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h48v4H0zM0 4h8v4H0zM16 4h12v6H16zM36 4h8v4h-8z' fill='%234d8731'/%3E%3C/svg%3E") repeat-x;
 }
 
-/* 机关的格宽同时决定轨道位置、卡片留白与玻璃接缝。 */
+/* 机关的格宽同时决定轨道位置、卡片留白与玻璃像素尺寸。 */
 :is(#recipes, #timeline) {
   --cell: 48px;
   --gutter: max(8%, 2.25 * var(--cell));
@@ -179,17 +179,6 @@ body.is-deep-stratum .altitude-ruler {
   image-rendering: pixelated;
 }
 
-#recipes .machine-layer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, #c6edff10 1px, transparent 1px),
-    linear-gradient(#c6edff10 1px, transparent 1px),
-    linear-gradient(135deg, #fff1 0 3%, transparent 3% 10%, #ffffff06 10% 14%, transparent 14% 87%, #fff1 87% 89%, transparent 89%);
-  background-size: var(--cell) var(--cell);
-}
-
 :is(#recipes, #timeline) > .wrap {
   position: relative;
   width: min(100% - var(--gutter) * 2, var(--max-w));
@@ -212,9 +201,8 @@ body.is-deep-stratum .altitude-ruler {
 }
 
 #recipes .recipe-card {
-  background: color-mix(in srgb, var(--paper-card) 93%, transparent);
+  /* 沿用卡片本身的不透明底色，隔开下层的闪光与碎玻璃。 */
   box-shadow: 0 8px 20px #0006, inset 0 1px #ffffff17;
-  backdrop-filter: blur(6px);
 }
 
 #recipes .recipe-footnote {
