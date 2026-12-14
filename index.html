@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CREATEFUL | 创见 · Minecraft 纯净生存公益服</title>
+  <meta name="description" content="创见服务器（CREATEFUL·MC）：1.16.5+ 纯净生存公益 Minecraft 服务器，温馨社区，六大核心玩法。服务器地址 mc.createful.cn，QQ群 1054662513。">
+  <link rel="icon" type="image/png" href="./images/icon.png">
+</head>
+<body>
+  <a class="skip-link" href="#features">跳到地下地层内容</a>
+
+  <!-- 顶部 HUD 导航 -->
+  <header class="hud-header">
+    <div class="wrap hud-header__inner">
+      <a class="hud-brand" href="#surface">
+        <img src="./images/icon.png" alt="CREATEFUL 图标" width="30" height="30">
+        <span>CREATEFUL</span>
+        <small>创见 · 1.16.5+</small>
+      </a>
+
+      <nav class="hud-nav" aria-label="主导航">
+        <a href="#surface">地表主城</a>
+        <a href="#features">特性</a>
+        <a href="#recipes">配方</a>
+        <a href="#timeline">进度</a>
+        <a href="#story">故事</a>
+        <a href="#gallery">作品</a>
+        <a href="#team">团队</a>
+        <a href="#bedrock">基岩信标</a>
+      </nav>
+
+      <div class="hud-actions">
+        <button class="mc-btn mc-btn--ghost mc-btn--sm" id="open-chat-btn" type="button" title="按 T 或 / 打开聊天指令">/ 指令</button>
+        <a class="mc-btn mc-btn--ghost mc-btn--sm" href="https://wiki.createful.cn/docs" target="_blank" rel="noopener noreferrer">Wiki</a>
+        <a class="mc-btn mc-btn--ghost mc-btn--sm" href="https://qm.qq.com/q/43ovCosqCc" target="_blank" rel="noopener noreferrer">QQ群</a>
+        <a class="mc-btn mc-btn--sm" href="https://dashboard.createful.cn" target="_blank" rel="noopener noreferrer">仪表盘</a>
+      </div>
+
+      <button class="hud-toggle" id="hud-menu-toggle" type="button" aria-expanded="false" aria-controls="hud-mobile-panel" aria-label="切换导航菜单">☰</button>
+    </div>
+  </header>
+
+  <nav class="hud-mobile-panel" id="hud-mobile-panel" aria-label="移动导航" hidden>
+    <ul>
+      <li><a href="#surface">Y=64 地表主城</a></li>
+      <li><a href="#features">Y=48 三大特性</a></li>
+      <li><a href="#recipes">Y=16 六大配方</a></li>
+      <li><a href="#timeline">Y=-16 生存进度</a></li>
+      <li><a href="#story">Y=-32 四年故事</a></li>
+      <li><a href="#gallery">Y=-48 玩家作品</a></li>
+      <li><a href="#team">Y=-56 管理团队</a></li>
+      <li><a href="#bedrock">Y=-64 基岩信标</a></li>
+    </ul>
+    <div class="hud-mobile-panel__actions">
+      <button class="mc-btn mc-btn--ghost mc-btn--sm" id="mobile-open-chat-btn" type="button">/ 指令</button>
+      <a class="mc-btn mc-btn--ghost mc-btn--sm" href="https://wiki.createful.cn/docs" target="_blank" rel="noopener noreferrer">Wiki</a>
+      <a class="mc-btn mc-btn--ghost mc-btn--sm" href="https://qm.qq.com/q/43ovCosqCc" target="_blank" rel="noopener noreferrer">QQ群</a>
+      <a class="mc-btn mc-btn--sm" href="https://dashboard.createful.cn" target="_blank" rel="noopener noreferrer">仪表盘</a>
+    </div>
+  </nav>
+
+  <!-- 右侧海拔标尺（Y=64 → Y=-64） -->
+  <aside class="altitude-ruler" id="altitude-ruler" aria-label="世界海拔标尺">
+    <div class="altitude-ruler__now mono" id="altitude-current-y">Y=64</div>
+    <div class="altitude-ruler__track" id="altitude-stops">
+      <div class="altitude-beam-pulse" id="altitude-beam-pulse"></div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ==================== Y=64 首屏 3D 主城与平原聚落沙盘 ==================== -->
+    <section class="surface-hero" id="surface" aria-label="Y=64 地表主城与聚落 3D 沙盘">
+      <div class="surface-canvas" id="voxel-world"></div>
+
+      <!-- 3D 空间锚定：主城信标上方浮动状态牌 -->
+      <button class="spawn-float-badge" id="spawn-float-badge" type="button" title="点击复制服务器 IP">
+        <span class="pulse-dot" data-pulse-dot></span>
+        <span><b>mc.createful.cn</b> · <span data-pulse-text>探测中…</span></span>
+      </button>
+
+      <!-- 左上核心信息卡 -->
+      <div class="hero-overlay">
+        <div class="hero-overlay__card">
+          <div class="hero-eyebrow mono">Y=64 · OVERWORLD SPAWN</div>
+          <h1 class="hero-title">CREATEFUL <span>创见</span></h1>
+          <p class="hero-sub">四年沉淀的 1.16.5+ 纯净生存公益服。点击 3D 主城地标或外围平原村庄巡游，向下滚动进入地下地层剖面。</p>
+
+          <div class="hero-ip-row">
+            <button class="ip-pill" id="hero-copy-ip" type="button">
+              <span>mc.createful.cn</span>
+              <small>1.16.5+ · 复制</small>
+            </button>
+            <a class="mc-btn mc-btn--sm" href="https://v.wjx.cn/vm/OtW7x72.aspx#" target="_blank" rel="noopener noreferrer">玩法调研</a>
+            <a class="mc-btn mc-btn--ghost mc-btn--sm" href="./26.9/">旧版归档</a>
+          </div>
+
+          <div class="pulse-line">
+            <span class="pulse-dot" data-pulse-dot></span>
+            <span data-pulse-text>正在连接 mc.createful.cn…</span>
+          </div>
+        </div>
+      </div>
+
+      <a class="dive-cue mono" href="#features">↓ 向下滚动 · 从 Y=64 下潜至 Y=-64 基岩层</a>
+
+      <!-- 底部 3D 沙盘控制条 -->
+      <div class="hero-hud-bottom">
+        <div class="hud-hint">左键拖拽旋转 · 点击地标飞往 · 按 T 输入指令</div>
+        <div class="landmark-bar" id="landmark-bar" role="toolbar" aria-label="主城与外围村庄传送栏"></div>
+        <div class="hud-controls">
+          <div class="phase-group" role="group" aria-label="昼夜光照切换">
+            <button class="phase-btn" type="button" data-phase="day">白天</button>
+            <button class="phase-btn" type="button" data-phase="dusk">黄昏</button>
+            <button class="phase-btn" type="button" data-phase="night">深夜</button>
+          </div>
+          <div class="zoom-group">
+            <button class="zoom-btn" id="zoom-in-btn" type="button" aria-label="放大视角">＋</button>
+            <button class="zoom-btn" id="zoom-out-btn" type="button" aria-label="缩小视角">－</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3D 悬停路牌 & 详情抽屉 -->
+    <div class="world-tooltip" id="world-tooltip" hidden></div>
+
+    <aside class="landmark-drawer" id="landmark-drawer" aria-label="地标详情" hidden>
+      <div class="landmark-drawer__head">
+        <span class="landmark-drawer__badge mono" id="drawer-badge"></span>
+        <button class="mc-btn mc-btn--ghost mc-btn--sm" id="drawer-close" type="button">回到全景 ✕</button>
+      </div>
+      <div class="landmark-drawer__body">
+        <img class="landmark-drawer__img" id="drawer-img" src="" alt="">
+        <h3 id="drawer-title"></h3>
+        <p id="drawer-desc"></p>
+        <div class="landmark-drawer__meta">
+          <div><strong>建造者：</strong><span id="drawer-builders"></span></div>
+          <div><strong>服内指令：</strong><code class="mono" id="drawer-tp"></code></div>
+        </div>
+        <div class="landmark-drawer__tags" id="drawer-tags"></div>
+      </div>
+    </aside>
+
+    <!-- ==================== Y=48 泥土/浅石层 · 01 三大特性 ==================== -->
+    <section class="stratum stratum--dirt" id="features" aria-labelledby="h-features">
+      <div class="wrap">
+        <header class="stratum__head">
+          <div class="stratum__tag mono">Y=48 · SOIL &amp; STONE LAYER · 01 / FEATURES</div>
+          <h2 class="stratum__title" id="h-features">为什么选择创见</h2>
+          <p class="stratum__lede">在追求轻量纯净的同时，把连接稳定性、社区氛围与反作弊做到位。</p>
+        </header>
+        <div class="features-grid" id="features-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== Y=16 铁矿/红石层 · 02 服务器配方 ==================== -->
+    <section class="stratum stratum--stone" id="recipes" aria-labelledby="h-recipes">
+      <div class="wrap">
+        <header class="stratum__head">
+          <div class="stratum__tag mono">Y=16 · REDSTONE &amp; IRON LAYER · 02 / RECIPES</div>
+          <h2 class="stratum__title" id="h-recipes">服务器六大核心配方</h2>
+          <p class="stratum__lede">点击下方合成台标签或任意玩法卡片，查看 3×3 合成配方与服务器支持细节。</p>
+        </header>
+
+        <div class="workbench" id="crafting-workbench"></div>
+        <div class="recipes-grid" id="recipes-grid"></div>
+        <p class="recipe-footnote">注：为保障秩序，部分玩法可能设有基础游玩门槛，但全部非强制付费——通过日常游玩即可解锁全服内容。</p>
+      </div>
+    </section>
+
+    <!-- ==================== Y=-16 深板岩层 · 03 生存进度 ==================== -->
+    <section class="stratum stratum--deepslate" id="timeline" aria-labelledby="h-timeline">
+      <div class="wrap">
+        <header class="stratum__head">
+          <div class="stratum__tag mono">Y=-16 · DEEPSLATE LAYER · 03 / SURVIVAL LOG</div>
+          <h2 class="stratum__title" id="h-timeline">四年生存进度</h2>
+          <p class="stratum__lede">从 2022 面板服起步，经历关服、散群与沉淀，于 2026 全新开荒。</p>
+        </header>
+        <ol class="timeline-list" id="timeline-list"></ol>
+      </div>
+    </section>
+
+    <!-- ==================== Y=-32 历史手记层 · 04 四年老服的故事 ==================== -->
+    <section class="stratum stratum--story" id="story" aria-labelledby="h-story">
+      <div class="wrap">
+        <header class="stratum__head">
+          <div class="stratum__tag mono">Y=-32 · MEMORY ARCHIVE · 04 / THE STORY</div>
+          <h2 class="stratum__title" id="h-story">四年老服的故事</h2>
+          <p class="stratum__lede">可在「腐竹自传」与「服务器后台日志」两种视角之间切换阅读。</p>
+        </header>
+
+        <div class="story-layout">
+          <div class="story-card">
+            <div class="story-toolbar">
+              <p class="story-lede">我的服务器，四岁了。</p>
+              <div class="story-mode-switch" role="group" aria-label="切换阅读模式">
+                <button class="story-mode-btn is-active" type="button" data-story-mode="prose">自传手记</button>
+                <button class="story-mode-btn" type="button" data-story-mode="console">后台日志</button>
+              </div>
+            </div>
+
+            <div class="story-prose" id="story-prose"></div>
+            <div class="story-console" id="story-console" hidden></div>
+
+            <div style="margin-top: 14px;">
+              <button class="mc-btn mc-btn--ghost mc-btn--sm" id="story-expand-btn" type="button">展开完整自传 ↓</button>
+            </div>
+          </div>
+
+          <aside class="story-aside">
+            <div class="aside-box">
+              <h4>Source · 原文出处</h4>
+              <p style="margin:0 0 12px;font-size:0.86rem;color:var(--text-secondary);">整理自腐竹本人在哔哩哔哩发布的四年回顾专栏。</p>
+              <a class="mc-btn mc-btn--sm" href="https://www.bilibili.com/opus/1221973729683177488" target="_blank" rel="noopener noreferrer">前往 B 站专栏 ↗</a>
+            </div>
+            <div class="aside-box">
+              <h4>Death Loop · 曾经历的低谷</h4>
+              <ol class="death-loop">
+                <li>没有玩家</li>
+                <li>没有新人</li>
+                <li>老玩家流失</li>
+                <li>鬼服循环</li>
+              </ol>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== Y=-48 幽匿展厅层 · 05 玩家作品 ==================== -->
+    <section class="stratum stratum--sculk" id="gallery" aria-labelledby="h-gallery">
+      <div class="wrap">
+        <header class="stratum__head">
+          <div class="stratum__tag mono">Y=-48 · SCULK GALLERY · 05 / GALLERY</div>
+          <h2 class="stratum__title" id="h-gallery">玩家作品墙</h2>
+          <p class="stratum__lede">全部图片已完成 WebP 高清瘦身 · 点击任意作品查看大图画廊。</p>
+        </header>
+        <div class="gallery-grid" id="gallery-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== Y=-56 管理团队 · 06 CSS 3D 像素头 ==================== -->
+    <section class="stratum stratum--team" id="team" aria-labelledby="h-team">
+      <div class="wrap">
+        <header class="stratum__head">
+          <div class="stratum__tag mono">Y=-56 · CORE STAFF · 06 / TEAM</div>
+          <h2 class="stratum__title" id="h-team">管理团队</h2>
+          <p class="stratum__lede">移动鼠标，三位管理员的 3D 像素头像会悄悄跟着看你。</p>
+        </header>
+        <div class="team-grid" id="team-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== Y=-64 基岩信标层 · 07 成就与回程 ==================== -->
+    <section class="stratum stratum--bedrock" id="bedrock" aria-labelledby="h-bedrock">
+      <div class="bedrock-beacon-glow" aria-hidden="true"></div>
+      <div class="wrap">
+        <header class="stratum__head">
+          <div class="stratum__tag mono">Y=-64 · BEDROCK BEACON · 07 / ACHIEVEMENTS</div>
+          <h2 class="stratum__title" id="h-bedrock">已获得成就 · 基岩信标</h2>
+          <p class="stratum__lede">每一个数字背后都是真实运转的社区记录。</p>
+        </header>
+
+        <div class="achievements-grid" id="achievements-grid"></div>
+
+        <div class="bedrock-altar">
+          <h3>已深潜至世界基岩层（Y=-64）</h3>
+          <p>看完四年历程与地下剖面了？点击下方按钮乘信标光柱直返地表主城，或直接复制 IP 加入服务器！</p>
+          <div class="bedrock-altar__actions">
+            <button class="mc-btn mc-btn--beacon" id="beacon-return-btn" type="button">↑ 乘信标返回地表 (Y=64)</button>
+            <button class="mc-btn" id="bedrock-copy-ip" type="button">复制 IP：mc.createful.cn</button>
+            <a class="mc-btn mc-btn--ghost" href="https://qm.qq.com/q/43ovCosqCc" target="_blank" rel="noopener noreferrer">加入 QQ 群</a>
+            <a class="mc-btn mc-btn--ghost" href="https://dashboard.createful.cn" target="_blank" rel="noopener noreferrer">实时仪表盘</a>
+            <a class="mc-btn mc-btn--ghost" href="https://wiki.createful.cn/docs" target="_blank" rel="noopener noreferrer">服内 Wiki</a>
+          </div>
+        </div>
+
+        <footer class="site-footer">
+          <div>
+            <strong>CREATEFUL 创见</strong> · 1.16.5+ 纯净生存公益服 · 支持正版与离线登录插件 · QQ群 1054662513
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;">
+            <a href="https://docs.qq.com/form/page/DVXpxYm1Tckh5akZ4" target="_blank" rel="noopener noreferrer">反馈 / 举报</a>
+            <a href="./26.9/">26.9 旧版归档</a>
+            <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">蜀ICP备2025122668号-1</a>
+            <a class="footer-beian" href="https://beian.mps.gov.cn/#/query/webSearch?code=51010502011898" target="_blank" rel="noopener noreferrer">
+              <img src="./images/beian.png" alt="川公网安备图标" width="16" height="16">
+              川公网安备51010502011898号
+            </a>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <!-- 高对比深色画廊 Lightbox -->
+  <div class="lightbox" id="gallery-lightbox" role="dialog" aria-modal="true" aria-label="作品大图查看" hidden>
+    <div class="lightbox__box">
+      <div class="lightbox__top">
+        <span class="mono" id="lb-counter">1 / 8</span>
+        <button class="mc-btn mc-btn--ghost mc-btn--sm" id="lb-close" type="button">关闭 ESC</button>
+      </div>
+      <div class="lightbox__stage">
+        <img id="lb-img" src="" alt="">
+      </div>
+      <div class="lightbox__nav">
+        <button class="mc-btn mc-btn--ghost mc-btn--sm" id="lb-prev" type="button">← 上一张</button>
+        <span id="lb-caption" style="font-weight:700;"></span>
+        <button class="mc-btn mc-btn--ghost mc-btn--sm" id="lb-next" type="button">下一张 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 按 T 或 / 唤出 MC 聊天指令栏 -->
+  <div class="mc-chat" id="mc-chat-bar" role="dialog" aria-label="Minecraft 指令栏" hidden>
+    <div class="mc-chat__head">
+      <span class="mono">MC 聊天指令栏（输入 /help 查看所有指令）</span>
+      <button class="mc-btn mc-btn--ghost mc-btn--sm" id="close-chat-btn" type="button" style="padding:2px 7px;">ESC</button>
+    </div>
+    <div class="mc-chat__log" id="mc-chat-log">
+      <div class="mc-chat__line is-info">提示：试试 /join、/time set night、/tp gallery、/seed 或 /gamemode creative</div>
+    </div>
+    <form class="mc-chat__form" id="mc-chat-form">
+      <input id="mc-chat-input" type="text" placeholder="输入指令，例如 /help" autocomplete="off">
+      <button class="mc-btn mc-btn--sm" type="submit">执行</button>
+    </form>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

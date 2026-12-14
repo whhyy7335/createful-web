@@ -1,0 +1,29 @@
+:root {
+  --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --bg-obsidian: #080a0f;
+  --bg-sculk: #0c1721;
+  --bg-deepslate: #131720;
+  --bg-stone: #1c2029;
+  --bg-dirt: #24211e;
+
+  --surface-card: rgba(24, 30, 42, 0.88);
+  --surface-elevated: rgba(31, 39, 54, 0.94);
+  --border-subtle: rgba(148, 163, 184, 0.22);
+  --border-pixel: rgba(255, 255, 255, 0.14);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --brand-amber: #f59e0b;
+  --brand-amber-deep: #d97706;
+  --brand-emerald: #10b981;
+  --brand-beacon: #5eead4;
+  --brand-redstone: #ef4444;
+
+  --hud-bg: rgba(11, 16, 26, 0.78);
+  --shadow-pixel: 4px 4px 0 rgba(0, 0, 0, 0.42);
+  --max-w: 1180px;
+}
