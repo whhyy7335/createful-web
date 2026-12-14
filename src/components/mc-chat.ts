@@ -1,4 +1,4 @@
-import { DayPhase, WorldController } from '../scene/world';
+import { DayController } from './day-cycle';
 import { copyServerIp } from './server-status';
 import { showAdvancement } from './toast';
 
@@ -16,10 +16,7 @@ const SECTION_ALIASES: Record<string, string> = {
 
 const BLOCK_PALETTE = ['#5d9941', '#e07424', '#33a6e0', '#f59e0b', '#c93532', '#a855f7'];
 
-/**
- * 隐藏彩蛋式的 MC 聊天指令栏：按键盘 T 或 / 唤出，不占用首屏顶部按钮位
- */
-export function initMcChat(world: WorldController): void {
+export function initMcChat(dayCycle: DayController): void {
   const bar = document.getElementById('mc-chat-bar');
   const form = document.getElementById('mc-chat-form') as HTMLFormElement | null;
   const input = document.getElementById('mc-chat-input') as HTMLInputElement | null;
@@ -79,7 +76,7 @@ export function initMcChat(world: WorldController): void {
   document.addEventListener('click', (e) => {
     if (!creativeMode) return;
     const target = e.target as HTMLElement;
-    if (target.closest('a, button, input, canvas, .mc-chat, .landmark-drawer')) return;
+    if (target.closest('a, button, input, canvas, .mc-chat, .landmark-drawer, .tm-panel')) return;
     placeCreativeBlock(e.pageX, e.pageY);
   });
 
@@ -103,10 +100,16 @@ export function initMcChat(world: WorldController): void {
     }
 
     if (root === 'time' && parts[1] === 'set') {
-      const target = parts[2] as DayPhase;
-      if (target === 'day' || target === 'dusk' || target === 'night') {
-        world.setDayPhase(target);
-        appendLog(`已将时间设置为 ${target}`, 'ok');
+      const target = parts[2];
+      if (target === 'day') {
+        dayCycle.setManualHour(12, false);
+        appendLog('已将时间设置为正午 (12:00)', 'ok');
+      } else if (target === 'dusk') {
+        dayCycle.setManualHour(18, false);
+        appendLog('已将时间设置为黄昏 (18:00)', 'ok');
+      } else if (target === 'night') {
+        dayCycle.setManualHour(23, false);
+        appendLog('已将时间设置为深夜 (23:00)', 'ok');
       } else {
         appendLog('用法: /time set day | dusk | night', 'warn');
       }

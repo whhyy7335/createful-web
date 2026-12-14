@@ -23,12 +23,12 @@
   gap: 8px;
   padding: 10px 8px;
   border-radius: 14px;
-  background: rgba(255, 252, 246, 0.82);
-  color: var(--ink-dark);
+  background: var(--hud-surface);
+  color: var(--hud-text);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border-warm);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-  transition: background 0.35s, color 0.35s, border-color 0.35s, opacity 0.25s;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  transition: background var(--day-dur), color var(--day-dur), border-color var(--day-dur), opacity 0.25s;
 }
 
 .altitude-ruler.is-hidden-footer {
@@ -45,7 +45,7 @@ body.is-deep-stratum .altitude-ruler {
 .altitude-ruler__now {
   font-size: 0.74rem;
   font-weight: 800;
-  color: var(--amber);
+  color: var(--amber-bright);
 }
 
 .altitude-ruler__track {
@@ -105,22 +105,18 @@ body.is-deep-stratum .altitude-ruler {
 }
 
 .altitude-stop.is-active::after {
-  background: var(--amber);
+  background: var(--amber-bright);
   box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
 }
 
-.altitude-stop span {
-  display: none;
-}
+.altitude-stop span { display: none; }
+.altitude-ruler:hover .altitude-stop span { display: inline; }
 
-.altitude-ruler:hover .altitude-stop span {
-  display: inline;
-}
-
-/* ==================== 地层渐变体系（浅层暖砂 → 深层夜空） ==================== */
+/* ==================== 地层渐变体系（动态响应 --daylight） ==================== */
 .stratum {
   position: relative;
   padding: 90px 0;
+  transition: background-color var(--day-dur) ease, color var(--day-dur) ease;
 }
 
 .stratum--sand {
@@ -134,7 +130,7 @@ body.is-deep-stratum .altitude-ruler {
 }
 
 .stratum--slate {
-  background: linear-gradient(180deg, #323136 0%, var(--slate-bg) 18%, #1d212c 100%);
+  background: linear-gradient(180deg, var(--sand-bg-deep) 0%, var(--slate-bg) 22%, #1d212c 100%);
   color: var(--ink-light);
 }
 
@@ -161,16 +157,13 @@ body.is-deep-stratum .altitude-ruler {
   color: var(--ink-light);
 }
 
-.stratum__head {
-  margin-bottom: 36px;
-}
-
+.stratum__head { margin-bottom: 36px; }
 .stratum__tag {
   display: inline-block;
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--amber);
+  color: var(--amber-bright);
   margin-bottom: 6px;
 }
 
@@ -182,11 +175,11 @@ body.is-deep-stratum .altitude-ruler {
 
 .stratum__lede {
   margin: 0;
-  opacity: 0.8;
+  opacity: 0.82;
   max-width: 640px;
 }
 
-/* ==================== 01 三大特性（暖白高质感卡片） ==================== */
+/* ==================== 01 三大特性 ==================== */
 .features-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -199,12 +192,12 @@ body.is-deep-stratum .altitude-ruler {
   background: var(--paper-card);
   border: 1px solid var(--border-warm);
   box-shadow: var(--shadow-warm);
-  transition: transform 0.28s var(--ease-silky), box-shadow 0.28s var(--ease-silky);
+  transition: transform 0.28s var(--ease-silky), box-shadow 0.28s, background-color var(--day-dur), border-color var(--day-dur);
 }
 
 .feature-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 16px 38px rgba(42, 34, 27, 0.1);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.14);
 }
 
 .feature-card__icon {
@@ -213,22 +206,13 @@ body.is-deep-stratum .altitude-ruler {
   border-radius: 12px;
   display: grid;
   place-items: center;
-  background: rgba(217, 119, 6, 0.11);
-  color: var(--amber);
+  background: rgba(217, 119, 6, 0.14);
+  color: var(--amber-bright);
   margin-bottom: 14px;
 }
 
-.feature-card h3 {
-  margin: 0 0 8px;
-  font-size: 1.2rem;
-}
-
-.feature-card h3 small {
-  margin-left: 8px;
-  font-size: 0.78rem;
-  color: var(--ink-muted);
-  font-weight: 500;
-}
+.feature-card h3 { margin: 0 0 8px; font-size: 1.2rem; }
+.feature-card h3 small { margin-left: 8px; font-size: 0.78rem; color: var(--ink-muted); font-weight: 500; }
 
 .feature-card p {
   margin: 0;
@@ -240,11 +224,11 @@ body.is-deep-stratum .altitude-ruler {
 .feature-card del {
   text-decoration: line-through;
   text-decoration-thickness: 1.6px;
-  text-decoration-color: var(--amber);
+  text-decoration-color: var(--amber-bright);
   opacity: 0.72;
 }
 
-/* ==================== 02 服务器六大配方（干净 6 卡网格，无丑陋工作台） ==================== */
+/* ==================== 02 服务器六大配方 ==================== */
 .recipes-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -259,19 +243,19 @@ body.is-deep-stratum .altitude-ruler {
   box-shadow: var(--shadow-warm);
   display: flex;
   flex-direction: column;
-  transition: transform 0.28s var(--ease-silky), box-shadow 0.28s var(--ease-silky);
+  transition: transform 0.28s var(--ease-silky), box-shadow 0.28s, background-color var(--day-dur), border-color var(--day-dur);
 }
 
 .recipe-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 16px 38px rgba(42, 34, 27, 0.11);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.16);
 }
 
 .recipe-card__media {
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: #d6cbb9;
+  background: #27231e;
 }
 
 .recipe-card__media img {
@@ -281,9 +265,7 @@ body.is-deep-stratum .altitude-ruler {
   transition: transform 0.45s var(--ease-silky);
 }
 
-.recipe-card:hover .recipe-card__media img {
-  transform: scale(1.04);
-}
+.recipe-card:hover .recipe-card__media img { transform: scale(1.04); }
 
 .recipe-card__idx,
 .recipe-card__cat {
@@ -293,13 +275,13 @@ body.is-deep-stratum .altitude-ruler {
   border-radius: 999px;
   font-size: 0.74rem;
   font-weight: 700;
-  background: rgba(255, 253, 248, 0.92);
-  color: var(--ink-dark);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  background: var(--hud-surface);
+  color: var(--hud-text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
 }
 
-.recipe-card__idx { left: 10px; color: var(--amber); }
-.recipe-card__cat { right: 10px; color: #0f766e; }
+.recipe-card__idx { left: 10px; color: var(--amber-bright); }
+.recipe-card__cat { right: 10px; color: var(--beacon); }
 
 .recipe-card__body {
   padding: 20px;
@@ -308,10 +290,7 @@ body.is-deep-stratum .altitude-ruler {
   flex: 1;
 }
 
-.recipe-card__body h3 {
-  margin: 0 0 6px;
-  font-size: 1.15rem;
-}
+.recipe-card__body h3 { margin: 0 0 6px; font-size: 1.15rem; }
 
 .recipe-card__desc {
   margin: 0 0 14px;
@@ -323,38 +302,18 @@ body.is-deep-stratum .altitude-ruler {
 .recipe-card__spec {
   margin: auto 0 0;
   padding-top: 12px;
-  border-top: 1px dashed rgba(42, 34, 27, 0.14);
+  border-top: 1px dashed var(--border-warm);
   display: grid;
   gap: 5px;
   font-size: 0.82rem;
 }
 
-.recipe-card__spec > div {
-  display: flex;
-  gap: 8px;
-}
+.recipe-card__spec > div { display: flex; gap: 8px; }
+.recipe-card__spec dt { color: var(--ink-muted); min-width: 36px; }
+.recipe-card__spec dd { margin: 0; color: var(--ink-dark); font-weight: 500; }
+.recipe-card__spec dd.hl { color: var(--emerald); font-weight: 700; }
 
-.recipe-card__spec dt {
-  color: var(--ink-muted);
-  min-width: 36px;
-}
-
-.recipe-card__spec dd {
-  margin: 0;
-  color: var(--ink-dark);
-  font-weight: 500;
-}
-
-.recipe-card__spec dd.hl {
-  color: #059669;
-  font-weight: 700;
-}
-
-.recipe-footnote {
-  margin: 20px 0 0;
-  font-size: 0.84rem;
-  color: var(--ink-muted);
-}
+.recipe-footnote { margin: 20px 0 0; font-size: 0.84rem; color: var(--ink-muted); }
 
 /* ==================== 03 生存进度时间线 ==================== */
 .timeline-list {
@@ -400,20 +359,12 @@ body.is-deep-stratum .altitude-ruler {
   margin-bottom: 6px;
 }
 
-.tl-item.is-low .tl-item__when {
-  background: rgba(239, 68, 68, 0.16);
-  color: #fca5a5;
-}
-
-.tl-item.is-future .tl-item__when {
-  background: rgba(45, 212, 191, 0.16);
-  color: #5eead4;
-}
-
+.tl-item.is-low .tl-item__when { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+.tl-item.is-future .tl-item__when { background: rgba(45, 212, 191, 0.16); color: #5eead4; }
 .tl-item h3 { margin: 0 0 4px; font-size: 1.08rem; }
 .tl-item p { margin: 0; font-size: 0.9rem; color: var(--ink-light-muted); }
 
-/* ==================== 04 四年老服的故事（温润信纸风 + 原汁中文） ==================== */
+/* ==================== 04 四年老服的故事 ==================== */
 .story-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 290px;
@@ -424,16 +375,17 @@ body.is-deep-stratum .altitude-ruler {
 .story-paper {
   padding: 30px;
   border-radius: 16px;
-  background: #faf4e8;
+  background: var(--story-paper-bg);
   color: var(--ink-dark);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--border-warm);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.24);
+  transition: background-color var(--day-dur), color var(--day-dur);
 }
 
 .story-lede {
   margin: 0 0 16px;
   padding-bottom: 14px;
-  border-bottom: 1px solid rgba(42, 34, 27, 0.12);
+  border-bottom: 1px solid var(--border-warm);
   font-size: 1.35rem;
   font-weight: 900;
 }
@@ -442,19 +394,17 @@ body.is-deep-stratum .altitude-ruler {
   margin: 0 0 14px;
   font-size: 0.95rem;
   line-height: 1.8;
-  color: #3d332a;
+  color: var(--ink-dark);
+  opacity: 0.88;
 }
 
 .story-prose a {
-  color: #b45309;
+  color: var(--amber-bright);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.story-aside {
-  display: grid;
-  gap: 16px;
-}
+.story-aside { display: grid; gap: 16px; }
 
 .aside-box {
   padding: 20px;
@@ -479,7 +429,7 @@ body.is-deep-stratum .altitude-ruler {
   gap: 5px;
 }
 
-/* ==================== 05 玩家作品 & 深色 Lightbox ==================== */
+/* ==================== 05 玩家作品 & Lightbox ==================== */
 .gallery-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -496,10 +446,7 @@ body.is-deep-stratum .altitude-ruler {
   transition: transform 0.28s var(--ease-silky), border-color 0.25s;
 }
 
-.gallery-card:hover {
-  border-color: var(--beacon);
-  transform: translateY(-3px);
-}
+.gallery-card:hover { border-color: var(--beacon); transform: translateY(-3px); }
 
 .gallery-card img {
   width: 100%;
@@ -508,16 +455,8 @@ body.is-deep-stratum .altitude-ruler {
   transition: transform 0.45s var(--ease-silky);
 }
 
-.gallery-card:hover img {
-  transform: scale(1.04);
-}
-
-.gallery-card__cap {
-  display: block;
-  padding: 10px 12px;
-  font-size: 0.82rem;
-  color: var(--ink-light-muted);
-}
+.gallery-card:hover img { transform: scale(1.04); }
+.gallery-card__cap { display: block; padding: 10px 12px; font-size: 0.82rem; color: var(--ink-light-muted); }
 
 .lightbox {
   position: fixed;
@@ -531,31 +470,10 @@ body.is-deep-stratum .altitude-ruler {
 }
 
 .lightbox[hidden] { display: none; }
-
-.lightbox__box {
-  width: min(1020px, 100%);
-  display: grid;
-  gap: 12px;
-}
-
-.lightbox__top,
-.lightbox__nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  color: var(--ink-light);
-}
-
-.lightbox__stage {
-  display: flex;
-  justify-content: center;
-}
-
-.lightbox__stage img {
-  max-height: 75svh;
-  border-radius: 10px;
-}
+.lightbox__box { width: min(1020px, 100%); display: grid; gap: 12px; }
+.lightbox__top, .lightbox__nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--ink-light); }
+.lightbox__stage { display: flex; justify-content: center; }
+.lightbox__stage img { max-height: 75svh; border-radius: 10px; }
 
 /* ==================== 06 管理团队（CSS 3D 像素方块头） ==================== */
 .team-grid {
@@ -608,43 +526,12 @@ body.is-deep-stratum .altitude-ruler {
 .face--top    { transform: rotateX(90deg) translateZ(27px); }
 .face--bottom { transform: rotateX(-90deg) translateZ(27px); }
 
-.member-info h3 {
-  margin: 0 0 6px;
-  font-size: 1.08rem;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.role-pill {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 800;
-  background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
-}
-
-.role-pill--admin {
-  background: rgba(45, 212, 191, 0.16);
-  color: #5eead4;
-}
-
-.role-pill--dev {
-  background: rgba(16, 185, 129, 0.16);
-  color: #6ee7b7;
-}
-
-.member-info p {
-  margin: 0 0 6px;
-  font-size: 0.86rem;
-  color: var(--ink-light-muted);
-}
-
-.member-motto {
-  font-size: 0.78rem;
-  color: #94a3b8;
-}
+.member-info h3 { margin: 0 0 6px; font-size: 1.08rem; display: flex; align-items: center; gap: 8px; }
+.role-pill { padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 800; background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+.role-pill--admin { background: rgba(45, 212, 191, 0.16); color: #5eead4; }
+.role-pill--dev { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
+.member-info p { margin: 0 0 6px; font-size: 0.86rem; color: var(--ink-light-muted); }
+.member-motto { font-size: 0.78rem; color: #94a3b8; }
 
 /* ==================== 07 已获得成就 & 基岩信标 & 页脚 ==================== */
 .bedrock-beacon-glow {
@@ -675,23 +562,9 @@ body.is-deep-stratum .altitude-ruler {
   border: 1px solid rgba(45, 212, 191, 0.25);
 }
 
-.ach-card__num {
-  font-size: 2.35rem;
-  font-weight: 900;
-  color: var(--beacon);
-  line-height: 1.1;
-}
-
-.ach-card__label {
-  margin: 6px 0 2px;
-  font-weight: 700;
-  font-size: 1rem;
-}
-
-.ach-card__sub {
-  font-size: 0.78rem;
-  color: var(--ink-light-muted);
-}
+.ach-card__num { font-size: 2.35rem; font-weight: 900; color: var(--beacon); line-height: 1.1; }
+.ach-card__label { margin: 6px 0 2px; font-weight: 700; font-size: 1rem; }
+.ach-card__sub { font-size: 0.78rem; color: var(--ink-light-muted); }
 
 .bedrock-altar {
   position: relative;
@@ -706,13 +579,7 @@ body.is-deep-stratum .altitude-ruler {
 
 .bedrock-altar h3 { margin: 0 0 8px; font-size: 1.4rem; }
 .bedrock-altar p { margin: 0 auto 18px; max-width: 560px; color: var(--ink-light-muted); font-size: 0.92rem; }
-
-.bedrock-altar__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
+.bedrock-altar__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
 .site-footer {
   position: relative;
@@ -726,67 +593,16 @@ body.is-deep-stratum .altitude-ruler {
   color: var(--ink-light-muted);
 }
 
-.footer-main {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 24px;
-}
+.footer-main { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; }
+.footer-about { max-width: 680px; line-height: 1.75; }
+.footer-about h4 { margin: 0 0 8px; font-size: 1.05rem; color: #fff; }
+.footer-side { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.footer-brand { display: flex; align-items: center; gap: 10px; }
+.footer-brand img { width: 40px; height: 40px; border-radius: 8px; image-rendering: pixelated; }
+.footer-legal { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.8rem; }
+.footer-beian { display: inline-flex; align-items: center; gap: 5px; }
 
-.footer-about {
-  max-width: 680px;
-  line-height: 1.75;
-}
-
-.footer-about h4 {
-  margin: 0 0 8px;
-  font-size: 1.05rem;
-  color: #fff;
-}
-
-.footer-tips {
-  margin: 10px 0 0;
-  color: var(--amber-bright);
-  font-weight: 600;
-}
-
-.footer-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.footer-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.footer-brand img {
-  width: 40px;
-  height: 40px;
-  border-radius: 8px;
-  image-rendering: pixelated;
-}
-
-.footer-legal {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: center;
-  padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.8rem;
-}
-
-.footer-beian {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-/* ==================== MC 彩蛋指令栏 & 成就通知 ==================== */
+/* ==================== 隐藏彩蛋指令栏 & 成就通知 ==================== */
 .mc-chat {
   position: fixed;
   left: 18px;
@@ -802,55 +618,14 @@ body.is-deep-stratum .altitude-ruler {
 }
 
 .mc-chat[hidden] { display: none; }
-
-.mc-chat__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 7px 12px;
-  font-size: 0.76rem;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.mc-chat__log {
-  padding: 8px 12px;
-  max-height: 150px;
-  overflow-y: auto;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  display: grid;
-  gap: 4px;
-}
-
+.mc-chat__head { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; font-size: 0.76rem; background: rgba(255, 255, 255, 0.06); }
+.mc-chat__log { padding: 8px 12px; max-height: 150px; overflow-y: auto; font-family: var(--font-mono); font-size: 0.78rem; display: grid; gap: 4px; }
 .mc-chat__line.is-ok { color: #6ee7b7; }
 .mc-chat__line.is-warn { color: #fca5a5; }
+.mc-chat__form { display: flex; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.mc-chat__form input { flex: 1; padding: 9px 12px; background: transparent; border: 0; color: #fff; font-family: var(--font-mono); font-size: 0.84rem; outline: none; }
 
-.mc-chat__form {
-  display: flex;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.mc-chat__form input {
-  flex: 1;
-  padding: 9px 12px;
-  background: transparent;
-  border: 0;
-  color: #fff;
-  font-family: var(--font-mono);
-  font-size: 0.84rem;
-  outline: none;
-}
-
-.toast-stack {
-  position: fixed;
-  top: 74px;
-  right: 18px;
-  z-index: 95;
-  display: grid;
-  gap: 8px;
-  pointer-events: none;
-}
-
+.toast-stack { position: fixed; top: 74px; right: 18px; z-index: 95; display: grid; gap: 8px; pointer-events: none; }
 .mc-toast {
   display: flex;
   align-items: center;
@@ -859,18 +634,17 @@ body.is-deep-stratum .altitude-ruler {
   min-width: 240px;
   max-width: 340px;
   border-radius: 12px;
-  background: rgba(255, 253, 248, 0.96);
+  background: var(--paper-card);
   color: var(--ink-dark);
   border: 1px solid var(--border-warm);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
   transform: translateX(115%);
   opacity: 0;
   transition: transform 0.28s var(--ease-silky), opacity 0.28s;
 }
-
 .mc-toast.is-in { transform: translateX(0); opacity: 1; }
 .mc-toast.is-out { transform: translateX(115%); opacity: 0; }
-.mc-toast__title { display: block; color: var(--amber); font-size: 0.84rem; }
+.mc-toast__title { display: block; color: var(--amber-bright); font-size: 0.84rem; }
 .mc-toast__sub { font-size: 0.76rem; color: var(--ink-muted); }
 
 .creative-pixel-block {
@@ -885,34 +659,15 @@ body.is-deep-stratum .altitude-ruler {
 }
 
 @media (max-width: 980px) {
-  .features-grid,
-  .team-grid,
-  .achievements-grid {
-    grid-template-columns: 1fr;
-  }
-  .recipes-grid,
-  .gallery-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .story-layout {
-    grid-template-columns: 1fr;
-  }
-  .altitude-ruler {
-    right: 8px;
-    padding: 6px 8px;
-  }
-  .altitude-ruler__track {
-    display: none;
-  }
+  .features-grid, .team-grid, .achievements-grid { grid-template-columns: 1fr; }
+  .recipes-grid, .gallery-grid { grid-template-columns: repeat(2, 1fr); }
+  .story-layout { grid-template-columns: 1fr; }
+  .altitude-ruler { right: 8px; padding: 6px 8px; }
+  .altitude-ruler__track { display: none; }
 }
 
 @media (max-width: 600px) {
   .stratum { padding: 68px 0; }
-  .recipes-grid,
-  .gallery-grid {
-    grid-template-columns: 1fr;
-  }
-  .story-paper {
-    padding: 20px;
-  }
+  .recipes-grid, .gallery-grid { grid-template-columns: 1fr; }
+  .story-paper { padding: 20px; }
 }

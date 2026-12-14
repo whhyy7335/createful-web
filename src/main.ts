@@ -12,7 +12,7 @@ import {
   STORY_PARAGRAPHS_HTML,
   TIMELINE,
 } from './data/content';
-import { createVoxelWorld, DayPhase } from './scene/world';
+import { createVoxelWorld } from './scene/world';
 import { copyServerIp, initServerPulse } from './components/server-status';
 import { initAltitudeRuler, STRATA } from './components/altitude-ruler';
 import { initSkinCubes } from './components/skin-cube';
@@ -20,6 +20,8 @@ import { initGalleryLightbox } from './components/lightbox';
 import { initMcChat } from './components/mc-chat';
 import { initTyping } from './components/typing';
 import { initScrollReveal } from './components/reveal';
+import { initDayCycle } from './components/day-cycle';
+import { initTimeMachine } from './components/time-machine';
 import { showAdvancement } from './components/toast';
 
 function renderSections(): void {
@@ -35,7 +37,6 @@ function renderSections(): void {
     });
   }
 
-  // 01 三大特性
   const featuresEl = document.getElementById('features-grid');
   if (featuresEl) {
     const iconSvg: Record<string, string> = {
@@ -54,7 +55,6 @@ function renderSections(): void {
     ).join('');
   }
 
-  // 02 六大配方（干净精致卡片）
   const recipesEl = document.getElementById('recipes-grid');
   if (recipesEl) {
     recipesEl.innerHTML = RECIPES.map(
@@ -80,7 +80,6 @@ function renderSections(): void {
     ).join('');
   }
 
-  // 03 生存进度时间线
   const tlEl = document.getElementById('timeline-list');
   if (tlEl) {
     tlEl.innerHTML = TIMELINE.map(
@@ -94,7 +93,6 @@ function renderSections(): void {
     ).join('');
   }
 
-  // 04 四年老服的故事（保留 26.9 全部原汁中文）
   const proseEl = document.getElementById('story-prose');
   const expandBtn = document.getElementById('story-expand-btn');
   let expanded = false;
@@ -114,7 +112,6 @@ function renderSections(): void {
     renderProse();
   });
 
-  // 05 玩家作品画廊
   const galleryEl = document.getElementById('gallery-grid');
   if (galleryEl) {
     galleryEl.innerHTML = GALLERY.map(
@@ -127,7 +124,6 @@ function renderSections(): void {
     ).join('');
   }
 
-  // 06 管理团队（CSS 3D 像素方块头）
   const teamEl = document.getElementById('team-grid');
   if (teamEl) {
     teamEl.innerHTML = STAFF.map(
@@ -153,7 +149,6 @@ function renderSections(): void {
     ).join('');
   }
 
-  // 07 已获得成就
   const achEl = document.getElementById('achievements-grid');
   if (achEl) {
     achEl.innerHTML = ACHIEVEMENTS.map(
@@ -199,9 +194,8 @@ function initCountUp(): void {
 
 function initHeaderScrollTheme(): void {
   const header = document.getElementById('hud-header');
-  const features = document.getElementById('features');
   const timeline = document.getElementById('timeline');
-  if (!header || !features || !timeline) return;
+  if (!header || !timeline) return;
 
   const update = () => {
     const y = window.scrollY;
@@ -231,22 +225,6 @@ function initMobileMenu(): void {
   });
 }
 
-function initEasterEggBlock(): void {
-  const block = document.getElementById('egg-block');
-  if (!block) return;
-  let cracked = false;
-  block.addEventListener('click', () => {
-    if (cracked) return;
-    cracked = true;
-    block.classList.add('is-cracked');
-    showAdvancement('进度达成！', '你敲碎了创见的第一块方块。欢迎回家。', '🧱');
-    window.setTimeout(() => {
-      block.classList.remove('is-cracked');
-      cracked = false;
-    }, 420);
-  });
-}
-
 function initWorldHud(): void {
   const surface = document.getElementById('surface');
   const worldContainer = document.getElementById('voxel-world');
@@ -262,7 +240,6 @@ function initWorldHud(): void {
   const drawerTitle = document.getElementById('drawer-title')!;
   const drawerDesc = document.getElementById('drawer-desc')!;
   const drawerBuilders = document.getElementById('drawer-builders')!;
-  const drawerTp = document.getElementById('drawer-tp')!;
   const drawerTags = document.getElementById('drawer-tags')!;
   const drawerClose = document.getElementById('drawer-close');
 
@@ -282,7 +259,6 @@ function initWorldHud(): void {
     drawerTitle.textContent = lm.name;
     drawerDesc.textContent = lm.description;
     drawerBuilders.textContent = lm.builders;
-    drawerTp.textContent = lm.tpCommand;
     drawerTags.innerHTML = lm.tags.map((t) => `<span class="tag-chip">${t}</span>`).join('');
     drawer.hidden = false;
     requestAnimationFrame(() => drawer.classList.add('is-open'));
@@ -296,13 +272,6 @@ function initWorldHud(): void {
     });
   };
 
-  const syncPhaseButtons = (phase: DayPhase) => {
-    document.body.dataset.phase = phase;
-    document.querySelectorAll<HTMLButtonElement>('[data-phase]').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.phase === phase);
-    });
-  };
-
   const world = createVoxelWorld(worldContainer, {
     onHoverLandmark: (lm, clientX, clientY) => {
       if (!tooltip) return;
@@ -311,7 +280,6 @@ function initWorldHud(): void {
         return;
       }
       const rect = surface.getBoundingClientRect();
-      // 如果视口已离开首屏，绝不展示 tooltip
       if (rect.bottom < 80) {
         tooltip.hidden = true;
         return;
@@ -333,7 +301,6 @@ function initWorldHud(): void {
       spawnBadge.style.top = `${y}px`;
       spawnBadge.dataset.hidden = visible ? 'false' : 'true';
     },
-    onPhaseChange: syncPhaseButtons,
   });
 
   if (bar) {
@@ -357,13 +324,6 @@ function initWorldHud(): void {
   }
 
   drawerClose?.addEventListener('click', () => world.focusLandmark(null));
-
-  document.querySelectorAll<HTMLButtonElement>('[data-phase]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      world.setDayPhase(btn.dataset.phase as DayPhase);
-    });
-  });
-
   document.getElementById('zoom-in-btn')?.addEventListener('click', () => world.zoomBy(-8));
   document.getElementById('zoom-out-btn')?.addEventListener('click', () => world.zoomBy(8));
 
@@ -375,7 +335,10 @@ function initWorldHud(): void {
     { passive: true }
   );
 
-  initMcChat(world);
+  // 恢复动态时间驱动主题 + 红石时间机器
+  const dayCycle = initDayCycle(world);
+  initTimeMachine(dayCycle);
+  initMcChat(dayCycle);
 }
 
 function bootstrap(): void {
@@ -388,7 +351,6 @@ function bootstrap(): void {
   initCountUp();
   initHeaderScrollTheme();
   initMobileMenu();
-  initEasterEggBlock();
   initWorldHud();
   void initServerPulse();
 

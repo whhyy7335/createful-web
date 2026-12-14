@@ -75,10 +75,10 @@
         <span>mc.createful.cn · <span data-pulse-text>探测中…</span></span>
       </button>
 
-      <!-- 3D 悬停路牌：放在 .surface-hero 内部，绝对不会在下滑时挂在屏幕中间 -->
+      <!-- 3D 悬停路牌 -->
       <div class="world-tooltip" id="world-tooltip" hidden></div>
 
-      <!-- 左上空气感浮空文字（无笨重大黑框） -->
+      <!-- 左上空气感浮空文字 -->
       <div class="hero-floating">
         <div class="hero-eyebrow">⚡ MC 服务器 · 公益服</div>
         <h1 class="hero-title">创见</h1>
@@ -99,19 +99,38 @@
         </div>
       </div>
 
-      <!-- 26.9 隐藏彩蛋方块 -->
-      <button class="egg-block" id="egg-block" type="button" aria-label="一块略深的方块，点一下试试看"></button>
+      <!-- 红石时间机器弹出面板 -->
+      <div class="tm-panel" id="tm-panel" role="dialog" aria-label="红石时间机器" hidden>
+        <div class="tm-panel__head">
+          <span class="tm-panel__brand mono"><span class="tm-redstone-dot"></span>REDSTONE DAY CONTROL</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="ui-btn ui-btn--dark-soft ui-btn--sm" id="tm-now" type="button" style="padding:3px 9px;font-size:0.72rem;" hidden>回到现在</button>
+            <button class="ui-btn ui-btn--dark-soft ui-btn--sm" id="tm-close" type="button" style="padding:3px 8px;font-size:0.72rem;">✕</button>
+          </div>
+        </div>
+        <div class="tm-panel__readout">
+          <output class="tm-time mono" id="tm-time" for="tm-slider">12:00</output>
+          <span class="tm-phase-label" id="tm-phase-label">晴空 · 白昼</span>
+        </div>
+        <input class="tm-slider" id="tm-slider" type="range" min="0" max="1439" step="1" value="720" aria-label="拖动推移一天 00:00 至 24:00 昼夜">
+        <div class="tm-jumps">
+          <button class="tm-jump-btn" type="button" data-tm-jump="6.5">日出 06:30</button>
+          <button class="tm-jump-btn" type="button" data-tm-jump="12">正午 12:00</button>
+          <button class="tm-jump-btn" type="button" data-tm-jump="18">黄昏 18:00</button>
+          <button class="tm-jump-btn" type="button" data-tm-jump="23">深夜 23:00</button>
+        </div>
+      </div>
 
       <!-- 底部温润沙盘控制条 -->
       <div class="hero-hud-bottom">
         <div class="hud-hint">拖拽旋转 3D 主城 · 点击聚落巡游 · 向下滚动进入地下地层</div>
         <div class="landmark-bar" id="landmark-bar" role="toolbar" aria-label="主城与外围村庄巡游栏"></div>
         <div class="hud-controls">
-          <div class="phase-group" role="group" aria-label="昼夜光照切换">
-            <button class="phase-btn is-active" type="button" data-phase="day">白天</button>
-            <button class="phase-btn" type="button" data-phase="dusk">黄昏</button>
-            <button class="phase-btn" type="button" data-phase="night">深夜</button>
-          </div>
+          <button class="tm-trigger" id="tm-toggle" type="button" aria-expanded="false" aria-controls="tm-panel">
+            <span class="tm-redstone-dot"></span>
+            <span class="mono" id="tm-toggle-time">--:--</span>
+            <span>时光机</span>
+          </button>
           <div class="zoom-group">
             <button class="zoom-btn" id="zoom-in-btn" type="button" aria-label="放大视角">＋</button>
             <button class="zoom-btn" id="zoom-out-btn" type="button" aria-label="缩小视角">－</button>
@@ -120,7 +139,7 @@
       </div>
     </section>
 
-    <!-- 丝滑右侧滑出详情抽屉 -->
+    <!-- 丝滑右侧滑出详情抽屉（无服内指令） -->
     <aside class="landmark-drawer" id="landmark-drawer" aria-label="地标详情" hidden>
       <div class="landmark-drawer__head">
         <span class="landmark-drawer__badge mono" id="drawer-badge"></span>
@@ -132,13 +151,12 @@
         <p id="drawer-desc"></p>
         <div class="landmark-drawer__meta">
           <div><strong>建造者：</strong><span id="drawer-builders"></span></div>
-          <div><strong>服内指令：</strong><code class="mono" id="drawer-tp"></code></div>
         </div>
         <div class="landmark-drawer__tags" id="drawer-tags"></div>
       </div>
     </aside>
 
-    <!-- ==================== Y=48 暖砂层 · 01 三大特性 ==================== -->
+    <!-- ==================== Y=48 动态浅层 · 01 三大特性 ==================== -->
     <section class="stratum stratum--sand" id="features" aria-labelledby="h-features">
       <div class="wrap">
         <header class="stratum__head reveal">
@@ -268,7 +286,6 @@
                 <strong>服务器版本推荐 1.16.5 及以上</strong><br>
                 服务器目前处于起步阶段，可能会有影响体验的小 bug，腐竹一定会全力修复的
               </p>
-              <p class="footer-tips">Tips：服务器官网内有个小彩蛋，你找到了嘛？</p>
             </div>
 
             <div class="footer-side">
@@ -315,7 +332,7 @@
     </div>
   </div>
 
-  <!-- 隐藏彩蛋指令栏（按 T 或 / 唤出） -->
+  <!-- MC 聊天指令栏（按 T 或 / 唤出） -->
   <div class="mc-chat" id="mc-chat-bar" role="dialog" aria-label="Minecraft 指令栏" hidden>
     <div class="mc-chat__head">
       <span class="mono">MC 指令栏（按 ESC 关闭 · 输入 /help 查看指令）</span>

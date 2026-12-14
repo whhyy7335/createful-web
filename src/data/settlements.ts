@@ -6,8 +6,8 @@ export interface LandmarkData {
   shortLabel: string;
   kind: SettlementKind;
   badge: string;
-  coords: [number, number, number]; // 3D world focus target [x, y, z]
-  cameraOffset: [number, number, number]; // Camera offset from focus target
+  coords: [number, number, number];
+  cameraOffset: [number, number, number];
   hitbox: {
     center: [number, number, number];
     size: [number, number, number];
@@ -15,16 +15,11 @@ export interface LandmarkData {
   summary: string;
   description: string;
   builders: string;
-  tpCommand: string;
   tags: string[];
   image: string;
   gallery?: string[];
 }
 
-/**
- * 3D 世界地标与外围聚落配置（数据驱动）。
- * 后续拿到真实玩家聚落名单与截图后，可直接在此补充或替换 village 条目。
- */
 export const LANDMARKS: LandmarkData[] = [
   {
     id: 'spawn',
@@ -39,7 +34,6 @@ export const LANDMARKS: LandmarkData[] = [
     description:
       '所有冒险的起点。六边形城墙合围出整片主城绿地，四条橙色对角步道与木桥将访客引向中央的石英砂岩圆环广场。中央信标光柱直冲天际，连接着悬在半空的木构海晶灯球体。',
     builders: 'CREATEFUL 建筑组 & 玩家共创',
-    tpCommand: '/spawn',
     tags: ['1.16.5+', '出生点', '信标核心', '全服枢纽'],
     image: './images/lobby-aerial.webp',
     gallery: ['./images/lobby-aerial.webp', './images/lobby.webp'],
@@ -57,7 +51,6 @@ export const LANDMARKS: LandmarkData[] = [
     description:
       '位于主城东翼的标志性公会大厅，采用深色橡木桁架与高坡屋顶。门前铺设着石砖与红花小径，推开大门便是红白格地毯迎宾区，承担跨服传送指南与社区公告职能。',
     builders: 'CREATEFUL 建筑组',
-    tpCommand: '/warp hall',
     tags: ['双层木构', '迎宾大厅', '主城东翼'],
     image: './images/lobby-hall.webp',
   },
@@ -74,7 +67,6 @@ export const LANDMARKS: LandmarkData[] = [
     description:
       '创见主城最具辨识度的建筑群：一截参天巨木桩被改造成两层木屋，树顶加建了深板岩与橡木阁楼；一旁点缀着樱花树与红白毒蘑菇，一柄斜插树桩的巨型铁斧与平躺草地的铁剑构成了新老玩家必打卡的奇观。',
     builders: '创见社区玩家共创',
-    tpCommand: '/warp stump',
     tags: ['巨型树屋', '武器雕塑', '打卡地标'],
     image: './images/lobby-stump.webp',
   },
@@ -91,7 +83,6 @@ export const LANDMARKS: LandmarkData[] = [
     description:
       '主城西侧的立体试炼区：从草地上的粉、绿、黄、蓝彩色方块起跳，沿螺旋上升的空中跑酷轨道一路攀升，途中还能跃过悬空瀑布白桦小岛，最终登顶海晶灯悬空球体俯瞰全城。',
     builders: 'CREATEFUL 玩法组',
-    tpCommand: '/warp parkour',
     tags: ['空中跑酷', '浮空瀑布', '登顶挑战'],
     image: './images/lobby-parkour.webp',
   },
@@ -108,7 +99,6 @@ export const LANDMARKS: LandmarkData[] = [
     description:
       '主城北侧最安静的角落。踏过水渠木桥与阶梯，两侧海晶灯在夜晚亮起柔和青白微光，背后两棵高树与玻璃幕墙围合出适合挂机聊天的小广场。',
     builders: 'CREATEFUL 建筑组',
-    tpCommand: '/warp pavilion',
     tags: ['挂机休闲', '海晶灯', '林荫木亭'],
     image: './images/2022-08-26_15.36.24.webp',
   },
@@ -123,9 +113,8 @@ export const LANDMARKS: LandmarkData[] = [
     hitbox: { center: [48, 4, 14], size: [18, 11, 18] },
     summary: '新版平原村庄样式：圆石钟楼集市、尖顶橡木民居与干草堆广场。',
     description:
-      '沿主城东侧草径延伸出的第一座外围平原聚落。保留了新版 MC 平原村庄经典的圆石基座、橡木骨架与聚会钟广场，后续将逐步替换为服内玩家聚落的实景风貌与专属传送点。',
+      '沿主城东侧草径延伸出的第一座外围平原聚落。保留了新版 MC 平原村庄经典的圆石基座、橡木骨架与聚会钟广场，后续将逐步替换为服内玩家聚落的实景风貌。',
     builders: '平原聚落模板 · 诚邀玩家小镇入驻',
-    tpCommand: '/warp village_east',
     tags: ['平原村庄', '钟楼集市', '聚落预留位'],
     image: './images/4.webp',
   },
@@ -142,7 +131,6 @@ export const LANDMARKS: LandmarkData[] = [
     description:
       '位于主城南麓的田园聚落，风车叶片随微风缓缓转动，成片金黄麦田与水渠围绕在农舍旁，体现创见纯净生存「日出而作、共筑家园」的养老氛围。',
     builders: '平原聚落模板 · 诚邀玩家小镇入驻',
-    tpCommand: '/warp village_south',
     tags: ['田园农庄', '动态风车', '纯净生存'],
     image: './images/old2.webp',
   },
@@ -159,7 +147,6 @@ export const LANDMARKS: LandmarkData[] = [
     description:
       '主城西侧的工匠聚落。熔岩槽在夜色中映出橘红火光，石砌烟囱不断飘起方块烟尘，象征着服务器里热爱红石机械与装备锻造的硬核玩家群落。',
     builders: '平原聚落模板 · 诚邀玩家小镇入驻',
-    tpCommand: '/warp village_west',
     tags: ['铁匠工坊', '熔岩炉火', '红石工匠'],
     image: './images/1.webp',
   },
@@ -176,7 +163,6 @@ export const LANDMARKS: LandmarkData[] = [
     description:
       '静谧在主城北缘的书香村落，门前木栅栏围出小型牧场，路灯沿草径一路亮起。这里也是连接新玩家攻略与服务器 Wiki 的灵感驿站。',
     builders: '平原聚落模板 · 诚邀玩家小镇入驻',
-    tpCommand: '/warp village_north',
     tags: ['牧场书屋', '繁花小径', '社区驿站'],
     image: './images/castle.webp',
   },

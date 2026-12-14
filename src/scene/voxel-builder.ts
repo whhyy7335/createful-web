@@ -1,6 +1,18 @@
 import * as THREE from 'three';
 
-export type VoxelKind = 'solid' | 'leaves' | 'lamp' | 'water' | 'glass';
+export type VoxelKind =
+  | 'grass'
+  | 'dirt'
+  | 'stone'
+  | 'stoneBrick'
+  | 'cobble'
+  | 'log'
+  | 'plank'
+  | 'leaves'
+  | 'lamp'
+  | 'water'
+  | 'glass'
+  | 'solid';
 
 interface VoxelEntry {
   x: number;
@@ -13,61 +25,239 @@ interface VoxelEntry {
   kind: VoxelKind;
 }
 
-/**
- * 生成 16x16 轻量 MC 像素边缘纹理，让同色相邻方块之间也有立体块感，
- * 避免一大片草地或木墙糊成平面色块。
- */
-function createPixelBlockTexture(kind: 'solid' | 'leaves' | 'lamp'): THREE.CanvasTexture {
-  const size = 16;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
+function hash2(x: number, y: number): number {
+  return ((x * 73856093) ^ (y * 19349663)) & 255;
+}
 
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, size, size);
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const isEdge = x === 0 || y === 0 || x === size - 1 || y === size - 1;
-      const hash = ((x * 73856093) ^ (y * 19349663)) & 255;
-
-      if (kind === 'leaves') {
-        if (hash < 45) {
-          ctx.fillStyle = 'rgba(0,0,0,0.22)';
-          ctx.fillRect(x, y, 1, 1);
-        } else if (hash > 215) {
-          ctx.fillStyle = 'rgba(255,255,255,0.12)';
-          ctx.fillRect(x, y, 1, 1);
-        }
-      } else if (kind === 'lamp') {
-        if (isEdge) {
-          ctx.fillStyle = 'rgba(0,0,0,0.16)';
-          ctx.fillRect(x, y, 1, 1);
-        } else if (x >= 4 && x <= 11 && y >= 4 && y <= 11) {
-          ctx.fillStyle = 'rgba(255,255,255,0.25)';
-          ctx.fillRect(x, y, 1, 1);
-        }
-      } else {
-        if (isEdge) {
-          ctx.fillStyle = 'rgba(0,0,0,0.10)';
-          ctx.fillRect(x, y, 1, 1);
-        } else if (hash < 32) {
-          ctx.fillStyle = 'rgba(0,0,0,0.06)';
-          ctx.fillRect(x, y, 1, 1);
-        } else if (hash > 228) {
-          ctx.fillStyle = 'rgba(255,255,255,0.06)';
-          ctx.fillRect(x, y, 1, 1);
-        }
-      }
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
+function makeCanvasTex(draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 16;
+  cv.height = 16;
+  const ctx = cv.getContext('2d')!;
+  draw(ctx);
+  const tex = new THREE.CanvasTexture(cv);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function createTextures() {
+  const grassTop = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#5e9d3e';
+    ctx.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const h = hash2(x, y);
+        if (h < 42) {
+          ctx.fillStyle = '#4e8a31';
+          ctx.fillRect(x, y, 1, 1);
+        } else if (h > 205) {
+          ctx.fillStyle = '#73b34f';
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+  });
+
+  const dirtTex = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#7c573b';
+    ctx.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const h = hash2(x + 3, y + 7);
+        if (h < 38) {
+          ctx.fillStyle = '#62422b';
+          ctx.fillRect(x, y, 1, 1);
+        } else if (h > 212) {
+          ctx.fillStyle = '#946b4b';
+          ctx.fillRect(x, y, 1, 1);
+        } else if (h > 195 && h <= 212) {
+          ctx.fillStyle = '#6e7278';
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+  });
+
+  const grassSide = makeCanvasTex((ctx) => {
+    // 泥土底
+    ctx.fillStyle = '#7c573b';
+    ctx.fillRect(0, 0, 16, 16);
+    for (let y = 3; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const h = hash2(x + 5, y + 11);
+        if (h < 40) {
+          ctx.fillStyle = '#62422b';
+          ctx.fillRect(x, y, 1, 1);
+        } else if (h > 215) {
+          ctx.fillStyle = '#946b4b';
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+    // 顶部草皮垂边
+    for (let x = 0; x < 16; x++) {
+      const drop = 2 + (hash2(x, 1) % 3);
+      for (let y = 0; y < drop; y++) {
+        ctx.fillStyle = y === drop - 1 ? '#4b862e' : '#5e9d3e';
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  });
+
+  const stone = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#eceef2';
+    ctx.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const h = hash2(x * 2, y);
+        if (h < 45) {
+          ctx.fillStyle = 'rgba(0,0,0,0.12)';
+          ctx.fillRect(x, y, 2, 1);
+        } else if (h > 220) {
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+  });
+
+  const stoneBrick = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#f2f3f5';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.fillRect(0, 7, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(7, 0, 1, 7);
+    ctx.fillRect(15, 8, 1, 7);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 8, 16, 1);
+  });
+
+  const cobble = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#eaecef';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (const [rx, ry, rw, rh] of [
+      [0, 0, 7, 5],
+      [8, 0, 8, 6],
+      [0, 6, 9, 5],
+      [10, 7, 6, 4],
+      [0, 12, 6, 4],
+      [7, 12, 9, 4],
+    ]) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.24)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+    }
+  });
+
+  const logSide = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#f3ede4';
+    ctx.fillRect(0, 0, 16, 16);
+    for (let x = 0; x < 16; x++) {
+      if (x % 3 === 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.fillRect(x, 0, 1, 16);
+      } else if (x % 4 === 1) {
+        ctx.fillStyle = 'rgba(255,255,255,0.1)';
+        ctx.fillRect(x, 0, 1, 16);
+      }
+    }
+  });
+
+  const plank = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#f6efe6';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillRect(0, 3, 16, 1);
+    ctx.fillRect(0, 7, 16, 1);
+    ctx.fillRect(0, 11, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(5, 0, 1, 3);
+    ctx.fillRect(12, 4, 1, 3);
+    ctx.fillRect(3, 8, 1, 3);
+    ctx.fillRect(10, 12, 1, 3);
+  });
+
+  const leaves = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#edf5e8';
+    ctx.fillRect(0, 0, 16, 16);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const h = hash2(x, y);
+        if (h < 58) {
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          ctx.fillRect(x, y, 1, 1);
+        } else if (h > 210) {
+          ctx.fillStyle = 'rgba(255,255,255,0.14)';
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
+  });
+
+  const lamp = makeCanvasTex((ctx) => {
+    // 精致海晶灯 / 灯笼框架纹理
+    ctx.fillStyle = '#fff9eb';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(60, 45, 25, 0.35)';
+    ctx.fillRect(0, 0, 16, 2);
+    ctx.fillRect(0, 14, 16, 2);
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(14, 0, 2, 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(4, 4, 8, 8);
+  });
+
+  const water = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#3d85e8';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(2, 3, 5, 1);
+    ctx.fillRect(9, 8, 4, 1);
+    ctx.fillRect(4, 13, 6, 1);
+  });
+
+  const glass = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#bde6fa';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(15, 0, 1, 16);
+    ctx.fillRect(3, 3, 2, 2);
+    ctx.fillRect(4, 4, 2, 2);
+  });
+
+  const solid = makeCanvasTex((ctx) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 16, 16);
+    ctx.fillStyle = 'rgba(0,0,0,0.09)';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(15, 0, 1, 16);
+  });
+
+  return {
+    grassTop,
+    grassSide,
+    dirtTex,
+    stone,
+    stoneBrick,
+    cobble,
+    logSide,
+    plank,
+    leaves,
+    lamp,
+    water,
+    glass,
+    solid,
+  };
 }
 
 export interface CompiledVoxels {
@@ -76,10 +266,6 @@ export interface CompiledVoxels {
   totalBlocks: number;
 }
 
-/**
- * 批量体素收集器：使用 key 去重后编译成最多 5 个 THREE.InstancedMesh，
- * 用极少 Draw Call 渲染数千块体素，保证核显和手机都能流畅跑 60fps。
- */
 export class VoxelBuilder {
   private map = new Map<string, VoxelEntry>();
 
@@ -98,20 +284,6 @@ export class VoxelBuilder {
     const rz = Math.round(z * 2) / 2;
     const key = `${rx},${ry},${rz},${sx},${sy},${sz}`;
     this.map.set(key, { x: rx, y: ry, z: rz, sx, sy, sz, color, kind });
-  }
-
-  has(x: number, y: number, z: number): boolean {
-    const rx = Math.round(x * 2) / 2;
-    const ry = Math.round(y * 2) / 2;
-    const rz = Math.round(z * 2) / 2;
-    return this.map.has(`${rx},${ry},${rz},1,1,1`);
-  }
-
-  remove(x: number, y: number, z: number): void {
-    const rx = Math.round(x * 2) / 2;
-    const ry = Math.round(y * 2) / 2;
-    const rz = Math.round(z * 2) / 2;
-    this.map.delete(`${rx},${ry},${rz},1,1,1`);
   }
 
   fillBox(
@@ -141,9 +313,6 @@ export class VoxelBuilder {
     }
   }
 
-  /**
-   * 放置一棵典型 MC 橡树 / 白桦 / 樱花树
-   */
   tree(
     cx: number,
     baseY: number,
@@ -154,7 +323,7 @@ export class VoxelBuilder {
     crownRadius = 2
   ): void {
     for (let i = 0; i < height; i++) {
-      this.set(cx, baseY + i, cz, trunkColor, 'solid');
+      this.set(cx, baseY + i, cz, trunkColor, 'log');
     }
     const topY = baseY + height - 1;
     for (let dy = -1; dy <= 2; dy++) {
@@ -174,62 +343,65 @@ export class VoxelBuilder {
 
   compile(): CompiledVoxels {
     const buckets: Record<VoxelKind, VoxelEntry[]> = {
-      solid: [],
+      grass: [],
+      dirt: [],
+      stone: [],
+      stoneBrick: [],
+      cobble: [],
+      log: [],
+      plank: [],
       leaves: [],
       lamp: [],
       water: [],
       glass: [],
+      solid: [],
     };
 
     for (const entry of this.map.values()) {
       buckets[entry.kind].push(entry);
     }
 
+    const tex = createTextures();
     const group = new THREE.Group();
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
-    const solidMat = new THREE.MeshStandardMaterial({
-      map: createPixelBlockTexture('solid'),
-      roughness: 0.88,
-      metalness: 0.04,
-    });
-
-    const leavesMat = new THREE.MeshStandardMaterial({
-      map: createPixelBlockTexture('leaves'),
-      roughness: 0.94,
-      metalness: 0.02,
-    });
+    const grassSideMat = new THREE.MeshStandardMaterial({ map: tex.grassSide, roughness: 0.9 });
+    const grassTopMat = new THREE.MeshStandardMaterial({ map: tex.grassTop, roughness: 0.9 });
+    const grassBotMat = new THREE.MeshStandardMaterial({ map: tex.dirtTex, roughness: 0.95 });
 
     const lampMat = new THREE.MeshStandardMaterial({
-      map: createPixelBlockTexture('lamp'),
-      roughness: 0.35,
+      map: tex.lamp,
+      roughness: 0.32,
       metalness: 0.05,
-      emissive: new THREE.Color(0xffb84d),
-      emissiveIntensity: 0.35,
+      emissive: new THREE.Color(0xffc978),
+      emissiveIntensity: 0.25,
     });
 
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.2,
-      metalness: 0.1,
-      transparent: true,
-      opacity: 0.78,
-    });
-
-    const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.15,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.45,
-    });
-
-    const matMap: Record<VoxelKind, THREE.MeshStandardMaterial> = {
-      solid: solidMat,
-      leaves: leavesMat,
+    const matMap: Record<VoxelKind, THREE.Material | THREE.Material[]> = {
+      grass: [grassSideMat, grassSideMat, grassTopMat, grassBotMat, grassSideMat, grassSideMat],
+      dirt: new THREE.MeshStandardMaterial({ map: tex.dirtTex, roughness: 0.94 }),
+      stone: new THREE.MeshStandardMaterial({ map: tex.stone, roughness: 0.88 }),
+      stoneBrick: new THREE.MeshStandardMaterial({ map: tex.stoneBrick, roughness: 0.84 }),
+      cobble: new THREE.MeshStandardMaterial({ map: tex.cobble, roughness: 0.9 }),
+      log: new THREE.MeshStandardMaterial({ map: tex.logSide, roughness: 0.9 }),
+      plank: new THREE.MeshStandardMaterial({ map: tex.plank, roughness: 0.86 }),
+      leaves: new THREE.MeshStandardMaterial({ map: tex.leaves, roughness: 0.94 }),
       lamp: lampMat,
-      water: waterMat,
-      glass: glassMat,
+      water: new THREE.MeshStandardMaterial({
+        map: tex.water,
+        roughness: 0.14,
+        metalness: 0.14,
+        transparent: true,
+        opacity: 0.8,
+      }),
+      glass: new THREE.MeshStandardMaterial({
+        map: tex.glass,
+        roughness: 0.12,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.48,
+      }),
+      solid: new THREE.MeshStandardMaterial({ map: tex.solid, roughness: 0.82 }),
     };
 
     const dummy = new THREE.Object3D();
@@ -239,7 +411,7 @@ export class VoxelBuilder {
       const list = buckets[kind];
       if (!list.length) return;
       const mesh = new THREE.InstancedMesh(boxGeo, matMap[kind], list.length);
-      mesh.castShadow = kind === 'solid' || kind === 'leaves';
+      mesh.castShadow = kind !== 'water' && kind !== 'glass';
       mesh.receiveShadow = kind !== 'water' && kind !== 'glass';
 
       for (let i = 0; i < list.length; i++) {
@@ -249,7 +421,12 @@ export class VoxelBuilder {
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
 
-        colorObj.setHex(b.color);
+        // 草方块贴图自身带草绿与棕土双色，只做极轻微亮度抖动不覆写色相
+        if (kind === 'grass' || kind === 'dirt' || kind === 'water') {
+          colorObj.setHex(0xffffff);
+        } else {
+          colorObj.setHex(b.color);
+        }
         mesh.setColorAt(i, colorObj);
       }
 

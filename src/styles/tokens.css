@@ -1,28 +1,41 @@
+@property --daylight {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
+
 :root {
+  --daylight: 100%;
+
   --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* 浅表暖色层（Y=48 ~ Y=16） */
-  --sand-bg: #f6f0e4;
-  --sand-bg-deep: #ede4d3;
-  --paper-card: #fffdf8;
-  --ink-dark: #2a221b;
-  --ink-muted: #685c51;
-  --border-warm: rgba(42, 34, 27, 0.11);
-  --shadow-warm: 0 10px 30px rgba(42, 34, 27, 0.07);
+  /* 动态时间驱动色（0% 深夜 <-> 100% 白昼） */
+  --sand-bg: color-mix(in oklab, #171c28, #f6f0e4 var(--daylight));
+  --sand-bg-deep: color-mix(in oklab, #131823, #ede4d3 var(--daylight));
+  --paper-card: color-mix(in oklab, #1d2433, #fffdf8 var(--daylight));
+  --story-paper-bg: color-mix(in oklab, #1d2433, #faf4e8 var(--daylight));
 
-  /* 深层暮色与基岩层（Y=-16 ~ Y=-64） */
-  --slate-bg: #222632;
+  --ink-dark: color-mix(in oklab, #edf1f7, #2a221b var(--daylight));
+  --ink-muted: color-mix(in oklab, #a3b0c4, #685c51 var(--daylight));
+  --border-warm: color-mix(in oklab, rgba(255, 255, 255, 0.12), rgba(42, 34, 27, 0.11) var(--daylight));
+
+  --hud-surface: color-mix(in oklab, rgba(17, 22, 34, 0.86), rgba(255, 252, 246, 0.88) var(--daylight));
+  --hud-text: color-mix(in oklab, #f1f5f9, #2a221b var(--daylight));
+  --shadow-warm: 0 12px 32px rgba(0, 0, 0, 0.12);
+
+  /* 深层暮色与基岩层 */
+  --slate-bg: color-mix(in oklab, #111520, #222632 var(--daylight));
   --indigo-bg: #161b26;
   --deep-bg: #111520;
   --obsidian-bg: #0c0f17;
-  --card-dark: rgba(27, 33, 47, 0.9);
-  --border-dark: rgba(255, 255, 255, 0.1);
+  --card-dark: rgba(25, 31, 45, 0.92);
+  --border-dark: rgba(255, 255, 255, 0.11);
 
   --ink-light: #f3f5f8;
   --ink-light-muted: #b4bece;
 
-  /* 品牌点缀色 */
+  /* 品牌与红石点缀色 */
   --amber: #d97706;
   --amber-bright: #f59e0b;
   --emerald: #10b981;
@@ -30,5 +43,10 @@
   --redstone: #ef4444;
 
   --ease-silky: cubic-bezier(0.22, 1, 0.36, 1);
+  --day-dur: 1.4s;
   --max-w: 1160px;
+}
+
+html.day-fast {
+  --day-dur: 0.09s;
 }
