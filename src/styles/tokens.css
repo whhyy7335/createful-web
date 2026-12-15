@@ -47,10 +47,23 @@
   --amethyst: #c084fc;
 
   --ease-silky: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(.2, 1.38, .36, 1);
+  --ease-release: cubic-bezier(.2, 1.65, .36, 1);
+  --motion-quick: 180ms;
+  --motion-lift: 350ms;
+  --motion-panel: 400ms;
   --day-dur: 1.4s;
   --max-w: 1160px;
 }
 
 html.day-fast {
   --day-dur: 0.09s;
+}
+
+/* 位移轻轻越过终点，短行程的按键允许更明显的回弹。 */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(0, .06 5%, .205 10%, .555 20%, .834 30%, .99 40%, 1.047 50%, 1.048 55%, 1.035 63%, 1.009 76%, .998 90%, 1);
+    --ease-release: linear(0, .11 6%, .354 12%, .71 20%, .974 29%, 1.116 39%, 1.135 45%, 1.098 54%, 1.021 68%, .989 82%, 1);
+  }
 }

@@ -27,48 +27,85 @@ export function initAltitudeRuler(): void {
 
   const buttons = Array.from(ruler.querySelectorAll<HTMLButtonElement>('[data-stratum-target]'));
   const sections = STRATA.map((s) => document.getElementById(s.id)).filter(Boolean) as HTMLElement[];
+  const nav = document.querySelector<HTMLElement>('.hud-nav');
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.hud-nav a, .hud-mobile-panel li a'));
+  const footer = document.getElementById('about');
+  let activeId = '';
+  let activeLink: HTMLAnchorElement | undefined;
+  let hovered: HTMLAnchorElement | null = null;
+  const placeUnderline = () => {
+    if (!nav || !nav.offsetWidth) return;
+    const link = hovered ?? nav.querySelector<HTMLAnchorElement>('a:focus-visible') ?? activeLink;
+    nav.style.setProperty('--nav-visible', link ? '1' : '0');
+    if (link) nav.style.setProperty('--nav-x', `${link.offsetLeft + link.offsetWidth / 2}px`);
+  };
+  nav?.querySelectorAll('a').forEach(link => {
+    link.addEventListener('pointerenter', e => {
+      if (e.pointerType === 'touch') return;
+      hovered = link;
+      placeUnderline();
+    });
+  });
+  nav?.addEventListener('pointerleave', () => { hovered = null; placeUnderline(); });
+  nav?.addEventListener('focusin', () => { hovered = null; placeUnderline(); });
+  nav?.addEventListener('focusout', () => requestAnimationFrame(placeUnderline));
 
   buttons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetId = btn.dataset.stratumTarget;
       if (!targetId) return;
       const target = document.getElementById(targetId);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target?.scrollIntoView({ block: 'start' });
     });
   });
 
-  const update = () => {
+  const update = (resize = false) => {
     const scrollTop = window.scrollY;
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     const ratio = Math.min(1, Math.max(0, scrollTop / maxScroll));
 
     // Y 从 +64 线性平滑下潜到 -64
     const yVal = Math.round(64 - ratio * 128);
-    readOut.textContent = `Y=${yVal}`;
-    progressBar.style.height = `${(ratio * 100).toFixed(1)}%`;
+    if (readOut.textContent !== `Y=${yVal}`) readOut.textContent = `Y=${yVal}`;
+    progressBar.style.transform = `scaleY(${ratio})`;
 
     // 判断当前激活的地层节点
-    let activeId = STRATA[0].id;
+    let next = STRATA[0].id;
     const probeY = scrollTop + window.innerHeight * 0.35;
     for (const sec of sections) {
       if (sec.offsetTop <= probeY) {
-        activeId = sec.id;
+        next = sec.id;
       }
     }
 
-    buttons.forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.stratumTarget === activeId);
-    });
+    if (next !== activeId || resize) {
+      activeId = next;
+      activeLink = links.find(link => link.hash === '#' + next && nav?.contains(link));
+      for (const link of links) {
+        if (link.hash === '#' + next) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+      placeUnderline();
+      for (const btn of buttons) {
+        const active = btn.dataset.stratumTarget === next;
+        btn.classList.toggle('is-active', active);
+        if (active) {
+          btn.setAttribute('aria-current', 'location');
+          ruler.style.setProperty('--stop-y', `${btn.offsetTop + btn.offsetHeight / 2}px`);
+        } else btn.removeAttribute('aria-current');
+      }
+    }
 
     // 滚到最底部页脚时自动淡出海拔标尺，避免遮挡右侧页脚按钮
-    const footer = document.getElementById('about');
     if (footer) {
       const fRect = footer.getBoundingClientRect();
       ruler.classList.toggle('is-hidden-footer', fRect.top < window.innerHeight * 0.72);
     }
   };
 
-  window.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', update, { passive: true });
-  update();
+  window.addEventListener('scroll', () => update(), { passive: true });
+  window.addEventListener('resize', () => update(true), { passive: true });
+  // 自传展开或折叠时，正文高度会在没有滚动事件的情况下变化。
+  new ResizeObserver(() => update()).observe(document.body);
+  update(true);
 }

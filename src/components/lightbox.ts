@@ -1,4 +1,5 @@
 import { GALLERY } from '../data/content';
+import { reducedMotion, setPanelOpen } from './motion';
 
 export function initGalleryLightbox(): void {
   const modal = document.getElementById('gallery-lightbox');
@@ -13,46 +14,69 @@ export function initGalleryLightbox(): void {
   if (!modal || !imgEl || !captionEl || !counterEl || !triggers.length) return;
 
   let current = 0;
+  let trigger: HTMLButtonElement | null = null;
+  let request = 0;
+  let change: Animation | undefined;
 
-  const show = (index: number) => {
+  const show = async (index: number, direction = 0) => {
+    const id = ++request;
     current = (index + GALLERY.length) % GALLERY.length;
     const item = GALLERY[current];
+    if (direction) {
+      // 快速翻页时保留旧画面，最后选中的图片解码后才替换。
+      const image = new Image();
+      image.src = item.src;
+      await image.decode().catch(() => undefined);
+      if (id !== request) return;
+    }
+    change?.cancel();
     imgEl.src = item.src;
     imgEl.alt = item.alt;
     captionEl.textContent = item.caption;
     counterEl.textContent = `${current + 1} / ${GALLERY.length}`;
+    if (direction && !reducedMotion.matches) {
+      change = imgEl.animate([
+        { translate: `${direction * 28}px 0`, opacity: .35, scale: .987 },
+        { translate: '0 0', opacity: 1, scale: 1 },
+      ], { duration: 310, easing: 'cubic-bezier(.18,.85,.28,1.08)' });
+    }
   };
 
-  const open = (index: number) => {
-    show(index);
-    modal.hidden = false;
+  const open = (btn: HTMLButtonElement) => {
+    trigger = btn;
+    void show(Number(btn.dataset.galleryIndex || 0));
+    setPanelOpen(modal, true);
     document.body.style.overflow = 'hidden';
-    closeBtn?.focus();
+    closeBtn?.focus({ preventScroll: true });
   };
 
   const close = () => {
-    modal.hidden = true;
+    ++request;
+    setPanelOpen(modal, false);
     document.body.style.overflow = '';
+    trigger?.focus({ preventScroll: true });
   };
 
   triggers.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      open(Number(btn.dataset.galleryIndex || 0));
-    });
+    btn.addEventListener('click', () => open(btn));
   });
 
   closeBtn?.addEventListener('click', close);
-  prevBtn?.addEventListener('click', () => show(current - 1));
-  nextBtn?.addEventListener('click', () => show(current + 1));
+  prevBtn?.addEventListener('click', () => void show(current - 1, -1));
+  nextBtn?.addEventListener('click', () => void show(current + 1, 1));
 
   modal.addEventListener('click', (e) => {
     if (e.target === modal) close();
   });
 
   window.addEventListener('keydown', (e) => {
-    if (modal.hidden) return;
+    if (!modal.classList.contains('is-open')) return;
     if (e.key === 'Escape') close();
-    else if (e.key === 'ArrowLeft') show(current - 1);
-    else if (e.key === 'ArrowRight') show(current + 1);
+    else if (e.key === 'ArrowLeft') void show(current - 1, -1);
+    else if (e.key === 'ArrowRight') void show(current + 1, 1);
+    else if (e.key === 'Tab' && e.shiftKey && document.activeElement === closeBtn) nextBtn?.focus();
+    else if (e.key === 'Tab' && !e.shiftKey && document.activeElement === nextBtn) closeBtn?.focus();
+    else return;
+    e.preventDefault();
   });
 }

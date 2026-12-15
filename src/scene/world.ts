@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { reducedMotion } from '../components/motion';
 import { LANDMARKS, LandmarkData } from '../data/settlements';
 import { VoxelBuilder } from './voxel-builder';
 import { buildMainCity } from './main-city';
@@ -74,6 +75,9 @@ export function createVoxelWorld(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(width, height);
   renderer.shadowMap.enabled = true;
+  // 只有静态方块参与投影。平移、缩放和旋转相机时沿用已有阴影。
+  renderer.shadowMap.autoUpdate = false;
+  let shadowHour = -Infinity;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
@@ -81,7 +85,6 @@ export function createVoxelWorld(
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(DEFAULT_TARGET);
-  controls.enableDamping = true;
   controls.dampingFactor = 0.055;
   controls.enablePan = false;
   controls.enableZoom = false;
@@ -89,7 +92,13 @@ export function createVoxelWorld(
   controls.maxDistance = 105;
   controls.minPolarAngle = 0.24;
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
-  controls.autoRotate = true;
+  let rotatePanorama = true;
+  const syncMotion = () => {
+    controls.autoRotate = rotatePanorama && !reducedMotion.matches;
+    controls.enableDamping = !reducedMotion.matches;
+  };
+  syncMotion();
+  reducedMotion.addEventListener('change', syncMotion);
   controls.autoRotateSpeed = 0.22;
 
   // 渐变天空穹顶
@@ -343,15 +352,17 @@ export function createVoxelWorld(
   groundRing.position.y = 0.62;
   groundRing.visible = false;
   scene.add(groundRing);
+  let ringStart = 0;
+  let ringRadius = 0;
 
   function showGroundRing(lm: LandmarkData | null): void {
     if (!lm) {
       groundRing.visible = false;
       return;
     }
-    const radius = Math.max(lm.hitbox.size[0], lm.hitbox.size[2]) * 0.56;
+    ringRadius = Math.max(lm.hitbox.size[0], lm.hitbox.size[2]) * 0.56;
+    ringStart = performance.now();
     groundRing.position.set(lm.coords[0], 0.62, lm.coords[2]);
-    groundRing.scale.set(radius, radius, 1);
     groundRing.visible = true;
   }
 
@@ -479,6 +490,8 @@ export function createVoxelWorld(
   }
 
   let flyProgress = 1;
+  let targetDistance: number | null = null;
+  const zoomDirection = new THREE.Vector3();
   const flyFromPos = new THREE.Vector3();
   const flyToPos = new THREE.Vector3();
   const flyFromTarget = new THREE.Vector3();
@@ -486,6 +499,9 @@ export function createVoxelWorld(
   let selectedId: string | null = null;
 
   function focusLandmark(id: string | null): void {
+    targetDistance = null;
+    rotatePanorama = !id;
+    syncMotion();
     selectedId = id;
     callbacks.onHoverLandmark(null, 0, 0);
     if (!id) {
@@ -494,7 +510,6 @@ export function createVoxelWorld(
       flyToPos.copy(DEFAULT_CAM_POS);
       flyToTarget.copy(DEFAULT_TARGET);
       flyProgress = 0;
-      controls.autoRotate = true;
       showGroundRing(null);
       callbacks.onSelectLandmark(null);
       return;
@@ -511,7 +526,6 @@ export function createVoxelWorld(
       lm.coords[2] + lm.cameraOffset[2]
     );
     flyProgress = 0;
-    controls.autoRotate = false;
     showGroundRing(lm);
     callbacks.onSelectLandmark(lm);
   }
@@ -540,20 +554,24 @@ export function createVoxelWorld(
   function onPointerDown(e: PointerEvent): void {
     downX = e.clientX;
     downY = e.clientY;
+    // 拖动接管当前视角，未完成的巡游和缩放不再把镜头拉回。
+    rotatePanorama = false;
+    flyProgress = 1;
+    targetDistance = null;
     controls.autoRotate = false;
     clearHover();
   }
 
   function onPointerMove(e: PointerEvent): void {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType !== 'mouse' || e.buttons) return;
     updatePointer(e);
     raycaster.setFromCamera(pointer, camera);
     const hits = raycaster.intersectObjects(hitboxes, false);
     if (hits.length > 0) {
       const lm = hits[0].object.userData.landmark as LandmarkData;
+      if (!selectedId && hoveredId !== lm.id) showGroundRing(lm);
       hoveredId = lm.id;
       renderer.domElement.style.cursor = 'pointer';
-      if (!selectedId) showGroundRing(lm);
       callbacks.onHoverLandmark(lm, e.clientX, e.clientY);
     } else {
       clearHover();
@@ -579,10 +597,9 @@ export function createVoxelWorld(
   }
 
   function zoomBy(delta: number): void {
-    const dir = new THREE.Vector3().subVectors(camera.position, controls.target);
-    const dist = THREE.MathUtils.clamp(dir.length() + delta, controls.minDistance, controls.maxDistance);
-    dir.normalize().multiplyScalar(dist);
-    camera.position.copy(controls.target).add(dir);
+    flyProgress = 1;
+    const distance = targetDistance ?? camera.position.distanceTo(controls.target);
+    targetDistance = THREE.MathUtils.clamp(distance + delta, controls.minDistance, controls.maxDistance);
   }
 
   renderer.domElement.style.cursor = 'grab';
@@ -622,7 +639,8 @@ export function createVoxelWorld(
     lastTime = now;
     if (!isVisible) return;
 
-    if (!fastFollow) {
+    const reduce = reducedMotion.matches;
+    if (!fastFollow && !reduce) {
       let diff = targetHour - currentHour;
       if (diff > 12) diff -= 24;
       if (diff < -12) diff += 24;
@@ -631,23 +649,38 @@ export function createVoxelWorld(
       currentHour = targetHour;
     }
 
-    const nowSec = now * 0.001;
+    const nowSec = reduce ? 0 : now * 0.001;
     applyHourAtmosphere(currentHour, nowSec);
+    if (Math.abs(currentHour - shadowHour) > 1 / 240) {
+      shadowHour = currentHour;
+      renderer.shadowMap.needsUpdate = true;
+    }
 
     if (groundRing.visible) {
-      ringMat.opacity = 0.45 + 0.25 * Math.sin(now * 0.004);
+      const t = reduce ? 1 : Math.min(1, Math.max(0, (now - ringStart) / 360));
+      const radius = ringRadius * (1 + .22 * (t - 1) ** 2 * (2.5 * t - 1));
+      groundRing.scale.set(radius, radius, 1);
+      ringMat.opacity = reduce ? .55 : (.45 + .25 * Math.sin(now * .004)) * Math.min(1, t * 3);
     }
 
     if (flyProgress < 1) {
-      flyProgress = Math.min(1, flyProgress + dt * 1.35);
-      const ease = 1 - Math.pow(1 - flyProgress, 3);
+      flyProgress = reduce ? 1 : Math.min(1, flyProgress + dt * 1.5);
+      const ease = THREE.MathUtils.smootherstep(flyProgress, 0, 1);
       camera.position.lerpVectors(flyFromPos, flyToPos, ease);
       controls.target.lerpVectors(flyFromTarget, flyToTarget, ease);
     }
 
-    controls.update();
+    if (targetDistance !== null) {
+      zoomDirection.subVectors(camera.position, controls.target);
+      const distance = zoomDirection.length();
+      const finish = reduce || Math.abs(targetDistance - distance) < .015;
+      const next = finish ? targetDistance : THREE.MathUtils.damp(distance, targetDistance, 15, dt);
+      camera.position.copy(controls.target).add(zoomDirection.setLength(next));
+      if (finish) targetDistance = null;
+    }
+    controls.update(dt);
 
-    villageAnim.windmillBlades.rotation.z -= dt * 0.65;
+    if (!reduce) villageAnim.windmillBlades.rotation.z -= dt * 0.65;
     for (const puff of villageAnim.smokePuffs) {
       const t = (nowSec * puff.speed + puff.phase) % 5;
       puff.mesh.position.y = puff.baseY + t;
@@ -655,11 +688,11 @@ export function createVoxelWorld(
     }
     for (const child of cloudGroup.children) {
       const { speed, offset } = child.userData as { speed: number; offset: number };
-      child.position.x += Math.sin(nowSec * 0.15 + offset) * speed * dt;
+      if (!reduce) child.position.x += Math.sin(nowSec * 0.15 + offset) * speed * dt;
     }
 
     // 夜晚萤火虫轻轻漂浮
-    if (ffMat.opacity > 0.02) {
+    if (!reduce && ffMat.opacity > 0.02) {
       const posAttr = ffGeo.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < fireflyCount; i++) {
         const [bx, by, bz] = ffBase[i];
@@ -691,6 +724,7 @@ export function createVoxelWorld(
     zoomBy,
     destroy: () => {
       cancelAnimationFrame(rafId);
+      reducedMotion.removeEventListener('change', syncMotion);
       observer.disconnect();
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);

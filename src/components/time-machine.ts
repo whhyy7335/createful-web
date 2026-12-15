@@ -1,4 +1,5 @@
 import { DayController } from './day-cycle';
+import { reducedMotion, setPanelOpen } from './motion';
 
 function fmtHour(hour: number): string {
   const totalMin = Math.round(((hour % 24) + 24) % 24 * 60) % 1440;
@@ -24,13 +25,32 @@ export function initTimeMachine(dayCycle: DayController): void {
   if (!toggle || !panel || !slider || !timeOut || !resetBtn) return;
 
   let isOpen = false;
+  const presets = Array.from(panel.querySelectorAll<HTMLButtonElement>('[data-tm-jump]'));
+  let travel = 0;
+  const moveThumb = (mins: number) => {
+    cancelAnimationFrame(travel);
+    const from = slider.valueAsNumber;
+    if (!isOpen || reducedMotion.matches || Math.abs(mins - from) < 2) {
+      slider.valueAsNumber = mins;
+      return;
+    }
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = reducedMotion.matches ? 1 : Math.min(1, Math.max(0, (now - start) / 320));
+      slider.valueAsNumber = Math.round(from + (mins - from) * (1 - (1 - t) ** 3));
+      if (t < 1) travel = requestAnimationFrame(step);
+    };
+    travel = requestAnimationFrame(step);
+  };
 
   const syncUi = (hour: number, manual: boolean) => {
     const mins = Math.round(((hour % 24) + 24) % 24 * 60) % 1440;
-    if (document.activeElement !== slider) {
-      slider.value = String(mins);
-    }
+    moveThumb(mins);
     const text = fmtHour(hour);
+    slider.setAttribute('aria-valuetext', text);
+    for (const btn of presets) {
+      btn.setAttribute('aria-pressed', String(manual && Number(btn.dataset.tmJump) * 60 === mins));
+    }
     timeOut.textContent = text;
     if (toggleLabel) toggleLabel.textContent = text;
     if (phaseLabel) phaseLabel.textContent = dayCycle.getPhaseLabel(hour);
@@ -41,17 +61,21 @@ export function initTimeMachine(dayCycle: DayController): void {
 
   const setOpen = (next: boolean) => {
     isOpen = next;
-    panel.hidden = !next;
+    setPanelOpen(panel, next);
     toggle.setAttribute('aria-expanded', String(next));
     toggle.classList.toggle('is-active', next);
     if (next) {
       syncUi(dayCycle.getHour(), dayCycle.isManual());
+    } else {
+      cancelAnimationFrame(travel);
+      toggle.focus({ preventScroll: true });
     }
   };
 
   toggle.addEventListener('click', () => setOpen(!isOpen));
   closeBtn?.addEventListener('click', () => setOpen(false));
 
+  slider.addEventListener('pointerdown', () => cancelAnimationFrame(travel));
   slider.addEventListener('input', () => {
     const hour = Number(slider.value) / 60;
     dayCycle.setManualHour(hour, true);
@@ -66,7 +90,7 @@ export function initTimeMachine(dayCycle: DayController): void {
     dayCycle.followClock();
   });
 
-  panel.querySelectorAll<HTMLButtonElement>('[data-tm-jump]').forEach((btn) => {
+  presets.forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetHour = Number(btn.dataset.tmJump);
       if (!Number.isNaN(targetHour)) {
@@ -76,7 +100,7 @@ export function initTimeMachine(dayCycle: DayController): void {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isOpen) {
+    if (e.key === 'Escape' && isOpen && !document.querySelector('.lightbox.is-open, .mc-chat.is-open')) {
       setOpen(false);
     }
   });

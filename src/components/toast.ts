@@ -1,3 +1,5 @@
+import { removeAfterExit } from './motion';
+
 const containerId = 'mc-toast-stack';
 
 function ensureStack(): HTMLElement {
@@ -35,12 +37,9 @@ export function showAdvancement(title: string, subtitle: string, icon = '⛏️'
   `;
   stack.appendChild(toast);
 
-  requestAnimationFrame(() => toast.classList.add('is-in'));
-
   window.setTimeout(() => {
-    toast.classList.remove('is-in');
-    toast.classList.add('is-out');
-    window.setTimeout(() => toast.remove(), 320);
+    if (!toast.isConnected) return;
+    removeAfterExit(toast, 'is-out');
   }, 3600);
 }
 

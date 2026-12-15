@@ -1,3 +1,5 @@
+import { reducedMotion } from './motion';
+
 interface FaceSpec {
   cls: string;
   base: [number, number];
@@ -55,13 +57,18 @@ export function initSkinCubes(): void {
     img.src = src;
   });
 
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
   let raf = 0;
+  const reset = () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    for (const cube of cubes) cube.style.removeProperty('transform');
+  };
+  reducedMotion.addEventListener('change', reset);
+  document.documentElement.addEventListener('pointerleave', reset);
   window.addEventListener(
     'pointermove',
     (e) => {
-      if (e.pointerType !== 'mouse' || raf) return;
+      if (reducedMotion.matches || e.pointerType !== 'mouse' || raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         cubes.forEach((cube) => {

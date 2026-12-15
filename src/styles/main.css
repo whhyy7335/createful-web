@@ -6,6 +6,7 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
   background: var(--sand-bg);
   color: var(--ink-dark);
   font-family: var(--font-sans);
@@ -132,12 +133,6 @@ body.is-deep-stratum .hud-header.is-scrolled {
   font-weight: 600;
   border-radius: 999px;
   opacity: 0.88;
-  transition: opacity 0.2s, background 0.2s;
-}
-
-.hud-nav a:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.12);
 }
 
 .hud-actions {
@@ -212,16 +207,9 @@ body.is-deep-stratum .hud-header.is-scrolled {
   background: var(--amber);
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: 0 4px 12px rgba(217, 119, 6, 0.28);
-  transition: transform 0.2s var(--ease-silky), background 0.2s, box-shadow 0.2s;
 }
 
-.ui-btn:hover {
-  background: #b45309;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(217, 119, 6, 0.36);
-}
-
-.ui-btn:active { transform: translateY(0); }
+.ui-btn[hidden] { display: none; }
 .ui-btn--sm { padding: 6px 13px; font-size: 0.8rem; }
 
 .ui-btn--soft {
@@ -229,10 +217,6 @@ body.is-deep-stratum .hud-header.is-scrolled {
   background: var(--hud-surface);
   border: 1px solid var(--border-warm);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.ui-btn--soft:hover {
-  filter: brightness(1.06);
 }
 
 body.is-deep-stratum .hud-header.is-scrolled .ui-btn--soft {
@@ -247,8 +231,6 @@ body.is-deep-stratum .hud-header.is-scrolled .ui-btn--soft {
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: none;
 }
-
-.ui-btn--dark-soft:hover { background: rgba(255, 255, 255, 0.18); }
 
 .ui-btn--beacon {
   background: linear-gradient(135deg, #2dd4bf, #0d9488);
@@ -383,12 +365,6 @@ body[data-phase='dusk'] .hero-since {
   border: 1px solid rgba(255, 255, 255, 0.14);
   font-size: 0.85rem;
   font-weight: 700;
-  transition: background 0.2s, transform 0.15s;
-}
-
-.ip-chip:hover {
-  background: #3a3027;
-  transform: translateY(-1px);
 }
 
 .ip-chip small { color: #fbbf24; font-weight: 600; }
@@ -437,7 +413,6 @@ body[data-phase='dusk'] .hero-since {
   font-weight: 600;
   white-space: nowrap;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
-  transition: opacity 0.25s;
 }
 
 .spawn-float-badge[data-hidden='true'] { opacity: 0; pointer-events: none; }
@@ -514,14 +489,12 @@ body[data-phase='dusk'] .hero-since {
   border: 0;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background 0.2s, color 0.2s;
 }
 
-.lm-pill:hover { background: rgba(128, 128, 128, 0.14); }
 .lm-pill.is-active { background: var(--amber); color: #fff; }
 .lm-pill--village { color: #0d9488; }
 body[data-phase='night'] .lm-pill--village { color: #5eead4; }
-.lm-pill--village.is-active { background: #0d9488; color: #fff; }
+.lm-pill--village.is-active, body[data-phase='night'] .lm-pill--village.is-active { background: #0d8279; color: #fff; }
 
 .hud-controls {
   position: relative;
@@ -543,13 +516,10 @@ body[data-phase='night'] .lm-pill--village { color: #5eead4; }
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   font-size: 0.78rem;
   font-weight: 700;
-  transition: border-color 0.2s, transform 0.15s;
 }
 
-.tm-trigger:hover,
 .tm-trigger.is-active {
   border-color: #ef4444;
-  transform: translateY(-1px);
 }
 
 .tm-redstone-dot {
@@ -578,8 +548,6 @@ body[data-phase='night'] .lm-pill--village { color: #5eead4; }
   background: transparent;
   border: 0;
 }
-
-.zoom-btn:hover { background: rgba(128, 128, 128, 0.14); }
 
 /* 红石时间机器浮出控制台 */
 .tm-panel {
@@ -697,11 +665,6 @@ body[data-phase='night'] .lm-pill--village { color: #5eead4; }
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.tm-jump-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
-}
-
 /* ==================== 丝滑右侧滑出详情抽屉 ==================== */
 .landmark-drawer {
   position: fixed;
@@ -719,13 +682,9 @@ body[data-phase='night'] .lm-pill--village { color: #5eead4; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  opacity: 0;
-  transform: translateX(24px);
-  pointer-events: none;
-  transition: opacity 0.32s var(--ease-silky), transform 0.32s var(--ease-silky);
 }
 
-.landmark-drawer.is-open { opacity: 1; transform: translateX(0); pointer-events: auto; }
+.landmark-drawer[hidden] { display: none; }
 
 .landmark-drawer__head {
   display: flex;
@@ -779,8 +738,6 @@ body[data-phase='night'] .lm-pill--village { color: #5eead4; }
     width: auto;
     max-height: 52svh;
     z-index: 65;
-    transform: translateY(20px);
   }
-  .landmark-drawer.is-open { transform: translateY(0); }
   body.has-landmark-drawer .hero-hud-bottom { opacity: 0; pointer-events: none; }
 }

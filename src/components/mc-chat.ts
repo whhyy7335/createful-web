@@ -1,6 +1,7 @@
 import { DayController } from './day-cycle';
 import { copyServerIp } from './server-status';
 import { showAdvancement } from './toast';
+import { removeAfterExit, setPanelOpen } from './motion';
 
 const SECTION_ALIASES: Record<string, string> = {
   spawn: 'surface',
@@ -41,18 +42,18 @@ export function initMcChat(dayCycle: DayController): void {
   };
 
   const open = (prefill = '/') => {
-    bar.hidden = false;
-    requestAnimationFrame(() => {
-      input.value = prefill;
-      input.focus();
-      input.setSelectionRange(prefill.length, prefill.length);
-    });
+    setPanelOpen(bar, true);
+    input.value = prefill;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(prefill.length, prefill.length);
   };
 
   const close = () => {
-    bar.hidden = true;
     input.blur();
+    setPanelOpen(bar, false);
   };
+
+  const breakBlock = (el: HTMLElement) => removeAfterExit(el, 'is-breaking');
 
   const placeCreativeBlock = (x: number, y: number) => {
     const el = document.createElement('div');
@@ -64,7 +65,9 @@ export function initMcChat(dayCycle: DayController): void {
     el.title = '左键再放 / 右键敲碎方块';
     el.addEventListener('contextmenu', (ev) => {
       ev.preventDefault();
-      el.remove();
+      const index = placedBlocks.indexOf(el);
+      if (index !== -1) placedBlocks.splice(index, 1);
+      breakBlock(el);
     });
     document.body.appendChild(el);
     placedBlocks.push(el);
@@ -119,7 +122,7 @@ export function initMcChat(dayCycle: DayController): void {
     if (root === 'tp') {
       const dest = SECTION_ALIASES[parts[1] || ''];
       if (dest) {
-        document.getElementById(dest)?.scrollIntoView({ behavior: 'smooth' });
+        document.getElementById(dest)?.scrollIntoView();
         appendLog(`已传送至 [${parts[1]}]`, 'ok');
       } else {
         appendLog('可传送地点: spawn, features, recipes, timeline, story, gallery, team, bedrock', 'warn');
@@ -141,7 +144,7 @@ export function initMcChat(dayCycle: DayController): void {
         showAdvancement('创造模式已开启', '点击页面空白处即可放置像素方块', '🧱');
       } else if (mode === 'survival' || mode === '0') {
         creativeMode = false;
-        placedBlocks.forEach((b) => b.remove());
+        placedBlocks.forEach(breakBlock);
         placedBlocks.length = 0;
         appendLog('已切换回生存模式并清理方块', 'ok');
       } else {
@@ -163,10 +166,11 @@ export function initMcChat(dayCycle: DayController): void {
   closeBtn?.addEventListener('click', close);
 
   window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.lightbox.is-open')) return;
     const active = document.activeElement;
     const isTyping = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
 
-    if (e.key === 'Escape' && !bar.hidden) {
+    if (e.key === 'Escape' && bar.classList.contains('is-open')) {
       close();
       return;
     }

@@ -1,13 +1,11 @@
 /* ==================== 丝滑滚动浮现动效 ==================== */
-.reveal {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.65s var(--ease-silky), transform 0.65s var(--ease-silky);
-}
-
+.reveal:not(.is-revealed):not(:focus-within) { opacity: 0; }
 .reveal.is-revealed {
-  opacity: 1;
-  transform: translateY(0);
+  animation: reveal-in .55s var(--ease-silky) var(--reveal-delay, 0ms) backwards;
+}
+@keyframes reveal-in {
+  from { opacity: 0; translate: 0 16px; }
+  to { opacity: 1; translate: 0 0; }
 }
 
 /* ==================== 右侧柔和海拔标尺（Y=64 → Y=-64） ==================== */
@@ -71,7 +69,9 @@ body.is-deep-stratum .altitude-ruler {
   top: 4px;
   right: 3px;
   width: 2px;
-  height: 0%;
+  height: calc(100% - 8px);
+  transform: scaleY(0);
+  transform-origin: center top;
   background: linear-gradient(180deg, #f59e0b, #2dd4bf);
 }
 
@@ -104,13 +104,6 @@ body.is-deep-stratum .altitude-ruler {
   opacity: 1;
 }
 
-.altitude-stop.is-active::after {
-  background: var(--amber-bright);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
-}
-
-.altitude-stop span { display: none; }
-.altitude-ruler:is(:hover, :has(:focus-visible)) .altitude-stop span { display: inline; }
 
 /* ==================== 地层渐变与 MC 地质纹理体系（每层肉眼一眼可辨） ==================== */
 .stratum {
@@ -448,11 +441,6 @@ body.is-deep-stratum .altitude-ruler {
   .feature-card h3 { font-size: 1.15rem; gap: 7px; }
   .feature-card__body { padding: 16px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .mc-toast[data-group="shelter"] { transition: none; }
-  #features :is(.reveal,.feature-card__window,.feature-card__action) { transition: none; }
-}
 
 /* ==================== 02 服务器六大配方 ==================== */
 .recipes-grid {
@@ -469,12 +457,6 @@ body.is-deep-stratum .altitude-ruler {
   box-shadow: var(--shadow-warm);
   display: flex;
   flex-direction: column;
-  transition: transform 0.28s var(--ease-silky), box-shadow 0.28s, background-color var(--day-dur), border-color var(--day-dur);
-}
-
-.recipe-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.16);
 }
 
 .recipe-card__media {
@@ -491,7 +473,6 @@ body.is-deep-stratum .altitude-ruler {
   transition: transform 0.45s var(--ease-silky);
 }
 
-.recipe-card:hover .recipe-card__media img { transform: scale(1.04); }
 
 .recipe-card__idx,
 .recipe-card__cat {
@@ -646,10 +627,10 @@ body.is-deep-stratum .altitude-ruler {
   color: var(--beacon);
 }
 
-.death-loop {
+.story-welcome {
   margin: 0;
   padding-left: 18px;
-  color: #fca5a5;
+  color: #c4eee3;
   font-size: 0.88rem;
   display: grid;
   gap: 5px;
@@ -669,10 +650,8 @@ body.is-deep-stratum .altitude-ruler {
   background: #0e131d;
   overflow: hidden;
   text-align: left;
-  transition: transform 0.28s var(--ease-silky), border-color 0.25s;
 }
 
-.gallery-card:hover { border-color: var(--beacon); transform: translateY(-3px); }
 
 .gallery-card img {
   width: 100%;
@@ -681,7 +660,6 @@ body.is-deep-stratum .altitude-ruler {
   transition: transform 0.45s var(--ease-silky);
 }
 
-.gallery-card:hover img { transform: scale(1.04); }
 .gallery-card__cap { display: block; padding: 10px 12px; font-size: 0.82rem; color: var(--ink-light-muted); }
 
 .lightbox {
@@ -867,12 +845,7 @@ body.is-deep-stratum .altitude-ruler {
   color: var(--ink-dark);
   border: 1px solid var(--border-warm);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
-  transform: translateX(115%);
-  opacity: 0;
-  transition: transform 0.28s var(--ease-silky), opacity 0.28s;
 }
-.mc-toast.is-in { transform: translateX(0); opacity: 1; }
-.mc-toast.is-out { transform: translateX(115%); opacity: 0; }
 .mc-toast__title { display: block; color: var(--amber-bright); font-size: 0.84rem; }
 .mc-toast__sub { font-size: 0.76rem; color: var(--ink-muted); }
 

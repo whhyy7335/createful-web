@@ -351,7 +351,8 @@ export class ShelterRoom {
       this.rect(20 + Math.sin(i + t * 8) * 3, 43 - 26 * t, size, size, '#ffeddf');
     }
     this.ctx.globalAlpha = 1;
-    const lid = this.opened ? smoothstep(age / .25) : 1 - smoothstep(age / .21);
+    const bounce = age < .42 ? Math.sin(Math.PI * smoothstep((age - .14) / .28)) * .12 : 0;
+    const lid = this.opened ? smoothstep(age / .21) + bounce : 1 - smoothstep(age / .21);
     const lift = Math.round(lid * 10);
     this.rect(m - 17, 53, 34, 2, '#200e0a99');
     if (this.hovering || this.opened) {

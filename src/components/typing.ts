@@ -1,15 +1,12 @@
 import { SERVER_INFO } from '../data/content';
+import { reducedMotion } from './motion';
 
 export function initTyping(): void {
   const el = document.getElementById('hero-type');
   if (!el) return;
 
   const phrases = SERVER_INFO.typingPhrases;
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduce) {
-    el.textContent = phrases[0];
-    return;
-  }
+  let timer = 0;
 
   let pi = 0;
   let ci = 0;
@@ -22,7 +19,7 @@ export function initTyping(): void {
       if (ci >= word.length) {
         el.textContent = word;
         deleting = true;
-        window.setTimeout(step, 1700);
+        timer = window.setTimeout(step, 1700);
         return;
       }
     } else {
@@ -33,8 +30,14 @@ export function initTyping(): void {
       }
     }
     el.textContent = word.slice(0, ci);
-    window.setTimeout(step, deleting ? 42 : 115);
+    timer = window.setTimeout(step, deleting ? 42 : 115);
   };
 
-  step();
+  const sync = () => {
+    window.clearTimeout(timer);
+    if (reducedMotion.matches) el.textContent = phrases[pi];
+    else step();
+  };
+  reducedMotion.addEventListener('change', sync);
+  sync();
 }

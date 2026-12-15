@@ -64,7 +64,9 @@ export abstract class MachineLayer {
   }
 
   render(time: number, daylight: number, probe: number): void {
-    const dt = this.lastTime && time - this.lastTime < 0.25 ? Math.min(0.1, time - this.lastTime) : Infinity;
+    // 切换到减弱动态时，时钟归零，运动直接落到当前滚动位置。
+    const elapsed = time - this.lastTime;
+    const dt = this.lastTime && elapsed > 0 && elapsed < .25 ? Math.min(.1, elapsed) : Infinity;
     this.lastTime = time;
     const cRect = this.canvas.getBoundingClientRect();
     const sRect = this.wrapper.getBoundingClientRect();

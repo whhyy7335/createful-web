@@ -2,6 +2,7 @@
 import './styles/tokens.css';
 import './styles/main.css';
 import './styles/strata.css';
+import './styles/motion.css';
 
 import { LANDMARKS, LandmarkData } from './data/settlements';
 import {
@@ -25,6 +26,7 @@ import { initScrollReveal } from './components/reveal';
 import { initDayCycle } from './components/day-cycle';
 import { initTimeMachine } from './components/time-machine';
 import { showAdvancement } from './components/toast';
+import { initPressFeedback, reducedMotion, setPanelOpen } from './components/motion';
 
 function renderSections(): void {
   const stopsEl = document.getElementById('altitude-stops');
@@ -71,7 +73,7 @@ function renderSections(): void {
   if (recipesEl) {
     recipesEl.innerHTML = RECIPES.map(
       (r, idx) => `
-      <article class="recipe-card reveal" style="transition-delay:${(idx % 3) * 65}ms">
+      <article class="recipe-card reveal" style="--reveal-delay:${(idx % 3) * 65}ms">
         <div class="recipe-card__media">
           <img src="${r.image}" alt="${r.name}服务器截图" loading="lazy" decoding="async" width="${r.width}" height="${r.height}">
           <span class="recipe-card__idx mono">${r.index}</span>
@@ -96,7 +98,7 @@ function renderSections(): void {
   if (tlEl) {
     tlEl.innerHTML = TIMELINE.map(
       (item, idx) => `
-      <li class="tl-item reveal ${item.mood === 'low' ? 'is-low' : item.mood === 'future' ? 'is-future' : ''}" style="transition-delay:${Math.min(idx * 45, 220)}ms">
+      <li class="tl-item reveal ${item.mood === 'low' ? 'is-low' : item.mood === 'future' ? 'is-future' : ''}" style="--reveal-delay:${Math.min(idx * 45, 220)}ms">
         <span class="tl-item__when mono">${item.when}</span>
         <h3>${item.title}</h3>
         <p>${item.desc}</p>
@@ -107,28 +109,27 @@ function renderSections(): void {
 
   const proseEl = document.getElementById('story-prose');
   const expandBtn = document.getElementById('story-expand-btn');
-  let expanded = false;
-
-  const renderProse = () => {
-    if (!proseEl) return;
-    const list = expanded ? STORY_PARAGRAPHS_HTML : STORY_PARAGRAPHS_HTML.slice(0, 4);
-    proseEl.innerHTML = list.map((html) => `<p>${html}</p>`).join('');
-    if (expandBtn) {
+  if (proseEl && expandBtn) {
+    const paragraphs = STORY_PARAGRAPHS_HTML.map(html => `<p>${html}</p>`);
+    proseEl.innerHTML = paragraphs.slice(0, 4).join('') +
+      `<div class="story-more" id="story-more" inert><div>${paragraphs.slice(4).join('')}</div></div>`;
+    const more = proseEl.querySelector<HTMLElement>('.story-more')!;
+    expandBtn.addEventListener('click', () => {
+      const expanded = more.inert;
+      more.inert = !expanded;
+      expandBtn.setAttribute('aria-expanded', String(expanded));
       expandBtn.textContent = expanded ? '收起完整自传 ↑' : '点击展开完整自传 ↓';
-    }
-  };
-  renderProse();
-
-  expandBtn?.addEventListener('click', () => {
-    expanded = !expanded;
-    renderProse();
-  });
+      if (!expanded && proseEl.getBoundingClientRect().top < 0) {
+        document.getElementById('story')?.scrollIntoView({ block: 'start' });
+      }
+    });
+  }
 
   const galleryEl = document.getElementById('gallery-grid');
   if (galleryEl) {
     galleryEl.innerHTML = GALLERY.map(
       (g, idx) => `
-      <button class="gallery-card reveal" type="button" data-gallery-index="${idx}" style="transition-delay:${(idx % 4) * 55}ms">
+      <button class="gallery-card reveal" type="button" data-gallery-index="${idx}" style="--reveal-delay:${(idx % 4) * 55}ms" aria-haspopup="dialog">
         <img src="${g.src}" alt="${g.alt}" loading="lazy" decoding="async" width="${g.width}" height="${g.height}">
         <span class="gallery-card__cap">${g.caption}</span>
       </button>
@@ -140,7 +141,7 @@ function renderSections(): void {
   if (teamEl) {
     teamEl.innerHTML = STAFF.map(
       (m, idx) => `
-      <article class="member-card reveal" style="transition-delay:${idx * 70}ms">
+      <article class="member-card reveal" style="--reveal-delay:${idx * 70}ms">
         <div class="skin-stage" role="img" aria-label="${m.name} 的 3D Minecraft 像素头像">
           <div class="skin-cube" data-skin="${m.skin}">
             <div class="skin-face face--front"></div>
@@ -165,7 +166,7 @@ function renderSections(): void {
   if (achEl) {
     achEl.innerHTML = ACHIEVEMENTS.map(
       (a, idx) => `
-      <article class="ach-card reveal" style="transition-delay:${idx * 70}ms">
+      <article class="ach-card reveal" style="--reveal-delay:${idx * 70}ms">
         <div class="ach-card__num mono" data-count-target="${a.target}" data-count-suffix="${a.suffix}">0${a.suffix}</div>
         <div class="ach-card__label">${a.label}</div>
         <div class="ach-card__sub">${a.sub}</div>
@@ -190,7 +191,7 @@ function initCountUp(): void {
         const start = performance.now();
         const dur = 900;
         const tick = (now: number) => {
-          const p = Math.min(1, (now - start) / dur);
+          const p = reducedMotion.matches ? 1 : Math.min(1, (now - start) / dur);
           const val = Math.round(target * (1 - Math.pow(1 - p, 3)));
           el.textContent = `${val}${suffix}`;
           if (p < 1) requestAnimationFrame(tick);
@@ -223,18 +224,21 @@ function initMobileMenu(): void {
   const panel = document.getElementById('hud-mobile-panel');
   if (!toggle || !panel) return;
 
-  toggle.addEventListener('click', () => {
-    const nextOpen = panel.hidden;
-    panel.hidden = !nextOpen;
-    toggle.setAttribute('aria-expanded', String(nextOpen));
+  const setOpen = (open: boolean) => {
+    toggle.setAttribute('aria-expanded', String(open));
+    setPanelOpen(panel, open);
+  };
+  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+  panel.addEventListener('click', e => {
+    if (e.target instanceof Element && e.target.closest('a')) setOpen(false);
   });
-
-  panel.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => {
-      panel.hidden = true;
-      toggle.setAttribute('aria-expanded', 'false');
-    });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && panel.classList.contains('is-open')) {
+      setOpen(false);
+      toggle.focus({ preventScroll: true });
+    }
   });
+  window.matchMedia('(max-width: 1080px)').addEventListener('change', () => setOpen(false));
 }
 
 function initWorldHud(onDayChange?: () => void): void {
@@ -254,16 +258,23 @@ function initWorldHud(onDayChange?: () => void): void {
   const drawerBuilders = document.getElementById('drawer-builders')!;
   const drawerTags = document.getElementById('drawer-tags')!;
   const drawerClose = document.getElementById('drawer-close');
+  const drawerBody = drawer?.querySelector<HTMLElement>('.landmark-drawer__body');
+  let drawerChange: Animation | undefined;
 
   const openDrawer = (lm: LandmarkData | null) => {
     if (!drawer) return;
     if (!lm) {
-      drawer.classList.remove('is-open');
+      setPanelOpen(drawer, false);
       document.body.classList.remove('has-landmark-drawer');
-      window.setTimeout(() => {
-        if (!drawer.classList.contains('is-open')) drawer.hidden = true;
-      }, 320);
       return;
+    }
+    if (drawerBody && drawer.classList.contains('is-open') && drawerTitle.textContent !== lm.name) {
+      drawerBody.scrollTop = 0;
+      drawerChange?.cancel();
+      if (!reducedMotion.matches) drawerChange = drawerBody.animate(
+        [{ opacity: .32, translate: '12px 0' }, { opacity: 1, translate: '0 0' }],
+        { duration: 260, easing: 'cubic-bezier(.2,.8,.25,1)' }
+      );
     }
     drawerBadge.textContent = lm.badge;
     drawerImg.src = lm.image;
@@ -272,15 +283,16 @@ function initWorldHud(onDayChange?: () => void): void {
     drawerDesc.textContent = lm.description;
     drawerBuilders.textContent = lm.builders;
     drawerTags.innerHTML = lm.tags.map((t) => `<span class="tag-chip">${t}</span>`).join('');
-    drawer.hidden = false;
-    requestAnimationFrame(() => drawer.classList.add('is-open'));
+    setPanelOpen(drawer, true);
     document.body.classList.add('has-landmark-drawer');
   };
 
   const syncPills = (activeId: string | null) => {
     bar?.querySelectorAll<HTMLButtonElement>('[data-lm-id]').forEach((btn) => {
       const id = btn.dataset.lmId || '';
-      btn.classList.toggle('is-active', id === (activeId ?? 'all'));
+      const active = id === (activeId ?? 'all');
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
     });
   };
 
@@ -288,20 +300,23 @@ function initWorldHud(onDayChange?: () => void): void {
     onHoverLandmark: (lm, clientX, clientY) => {
       if (!tooltip) return;
       if (!lm) {
-        tooltip.hidden = true;
+        setPanelOpen(tooltip, false);
         return;
       }
       const rect = surface.getBoundingClientRect();
       if (rect.bottom < 80) {
-        tooltip.hidden = true;
+        setPanelOpen(tooltip, false);
         return;
       }
       const rx = Math.min(rect.width - 252, Math.max(12, clientX - rect.left + 14));
       const ry = Math.min(rect.height - 92, Math.max(70, clientY - rect.top + 14));
-      tooltip.innerHTML = `<strong>${lm.name}</strong><span>${lm.summary}</span>`;
+      if (tooltip.dataset.landmark !== lm.id) {
+        tooltip.dataset.landmark = lm.id;
+        tooltip.innerHTML = `<strong>${lm.name}</strong><span>${lm.summary}</span>`;
+      }
       tooltip.style.left = `${rx}px`;
       tooltip.style.top = `${ry}px`;
-      tooltip.hidden = false;
+      setPanelOpen(tooltip, true);
     },
     onSelectLandmark: (lm) => {
       openDrawer(lm);
@@ -333,6 +348,7 @@ function initWorldHud(onDayChange?: () => void): void {
       btn.addEventListener('click', () => world.focusLandmark(lm.id));
       bar.appendChild(btn);
     });
+    syncPills(null);
   }
 
   drawerClose?.addEventListener('click', () => world.focusLandmark(null));
@@ -342,7 +358,7 @@ function initWorldHud(onDayChange?: () => void): void {
   window.addEventListener(
     'scroll',
     () => {
-      if (tooltip && !tooltip.hidden) tooltip.hidden = true;
+      if (tooltip && !tooltip.hidden) setPanelOpen(tooltip, false);
     },
     { passive: true }
   );
@@ -356,6 +372,7 @@ function initWorldHud(onDayChange?: () => void): void {
 
 function bootstrap(): void {
   renderSections();
+  initPressFeedback();
   initTyping();
   initScrollReveal();
   initSkinCubes();
@@ -380,7 +397,7 @@ function bootstrap(): void {
   document.getElementById('spawn-float-badge')?.addEventListener('click', () => void copyServerIp());
 
   document.getElementById('beacon-return-btn')?.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0 });
     showAdvancement('乘信标光柱返回地表！', '已回到 Y=64 主城出生点', '✨');
   });
 }
