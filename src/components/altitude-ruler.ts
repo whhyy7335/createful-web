@@ -6,7 +6,7 @@ export interface StratumStop {
 
 export const STRATA: StratumStop[] = [
   { id: 'surface', yLabel: 'Y=64', name: '地表主城' },
-  { id: 'features', yLabel: 'Y=48', name: '浅石特性' },
+  { id: 'features', yLabel: 'Y=48', name: '浅层据点' },
   { id: 'recipes', yLabel: 'Y=16', name: '红石配方' },
   { id: 'timeline', yLabel: 'Y=-16', name: '深板岩志' },
   { id: 'story', yLabel: 'Y=-32', name: '四年自传' },

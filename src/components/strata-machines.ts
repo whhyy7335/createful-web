@@ -1,18 +1,20 @@
 import {
-  DUST_COLORS,
   getTextures,
   hash3,
   makeGlow,
   ORE_COLORS,
   ORE_KEYS,
   RAW_KEYS,
-  type TexMap,
 } from './pixel-textures';
+import { MachineLayer, clamp, entryShaftX, localBox, smoothstep, type Glow } from './machine-layer';
+import { ShelterLayer } from './shelter-layer';
+import { readShelterPack } from './shelter-pack';
 import { TntBlock } from './tnt-block';
 import { GlassPane } from './glass-pane';
 
 /**
  * 地层背景机关（逐格像素方块，随页面滚动驱动）：
+ * - Y=48 浅层据点：三间房的信号汇入左侧竖井，点亮下方起点拉杆；
  * - Y=16 红石层：观察者和黏性活塞推着红石块沿阶梯轨道
  *   从左上推到右下，沿途点亮红石粉、中继器、比较器、红石灯以及所有红石元件；
  * - Y=-16 深板岩层：红石块落到右下角后，信号沿竖井传进深板岩，激活右上角的矿车，
@@ -23,27 +25,9 @@ interface Pt {
   x: number;
   y: number;
 }
-type Glow = [HTMLCanvasElement, number, number, number, number];
-
-const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
-const smoothstep = (v: number): number => {
-  const t = clamp(v, 0, 1);
-  return t * t * (3 - 2 * t);
-};
 const DIR_ANGLES = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
 const DIR_VECTORS: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const dirCode = (d: Pt): number => (d.y < 0 ? 0 : d.x > 0 ? 1 : d.y > 0 ? 2 : 3);
-
-// 不使用带 reveal / hover 位移的视觉边界，避免重排时线路跳动。
-function localBox(el: HTMLElement, section: HTMLElement) {
-  let x = 0;
-  let y = 0;
-  for (let node: HTMLElement | null = el; node && node !== section; node = node.offsetParent as HTMLElement | null) {
-    x += node.offsetLeft;
-    y += node.offsetTop;
-  }
-  return { x, y, right: x + el.offsetWidth, bottom: y + el.offsetHeight };
-}
 
 function shaftX(width: number, cell: number): number {
   // 给悬浮海拔尺留出空间。
@@ -55,131 +39,6 @@ function shaftX(width: number, cell: number): number {
 function readDaylight(): number {
   const v = parseFloat(document.documentElement.style.getPropertyValue('--daylight'));
   return Number.isFinite(v) ? clamp(v / 100, 0, 1) : 1;
-}
-
-abstract class MachineLayer {
-  readonly ctx: CanvasRenderingContext2D;
-  readonly tex: TexMap = getTextures();
-  cell = 48;
-  cols = 0;
-  rows = 0;
-  dpr = 1;
-  viewW = 0;
-  viewH = 0;
-  offsetY = 0;
-  visible = false;
-  private lastTime = 0;
-  protected scanY = 0;
-
-  constructor(
-    readonly section: HTMLElement,
-    readonly wrapper: HTMLElement,
-    readonly canvas: HTMLCanvasElement
-  ) {
-    this.ctx = canvas.getContext('2d')!;
-  }
-
-  resize(): void {
-    const w = this.wrapper.clientWidth;
-    const h = this.wrapper.clientHeight;
-    if (w < 40 || h < 40) return;
-    this.cell = parseFloat(getComputedStyle(this.section).getPropertyValue('--cell')) || 40;
-    this.cols = Math.ceil(w / this.cell);
-    this.rows = Math.ceil(h / this.cell);
-    this.dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    this.viewW = w;
-    this.viewH = this.canvas.clientHeight || Math.min(window.innerHeight, h);
-    const bw = Math.round(w * this.dpr);
-    const bh = Math.round(this.viewH * this.dpr);
-    if (this.canvas.width !== bw) this.canvas.width = bw;
-    if (this.canvas.height !== bh) this.canvas.height = bh;
-    this.build();
-  }
-
-  render(time: number, daylight: number, probe: number): void {
-    const dt = this.lastTime && time - this.lastTime < 0.25 ? Math.min(0.1, time - this.lastTime) : Infinity;
-    this.lastTime = time;
-    const cRect = this.canvas.getBoundingClientRect();
-    const sRect = this.wrapper.getBoundingClientRect();
-    this.offsetY = Math.round(cRect.top - sRect.top);
-    this.scanY = probe - sRect.top;
-    const ctx = this.ctx;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, this.viewW, this.viewH);
-    ctx.imageSmoothingEnabled = false;
-    this.draw(time, dt, daylight);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-  }
-
-  protected abstract build(): void;
-  protected abstract draw(time: number, dt: number, daylight: number): void;
-
-  protected rowRange(): [number, number] {
-    const r0 = Math.max(0, Math.floor(this.offsetY / this.cell));
-    const r1 = Math.min(this.rows - 1, Math.ceil((this.offsetY + this.viewH) / this.cell));
-    return [r0, r1];
-  }
-
-  protected tile(name: string, cx: number, cy: number, alpha: number): void {
-    const img = this.tex[name];
-    if (!img) return;
-    this.ctx.globalAlpha = alpha;
-    this.ctx.drawImage(img, cx * this.cell, cy * this.cell - this.offsetY, this.cell, this.cell);
-  }
-
-  /** 以世界坐标中心点绘制贴图，可旋转（贴图默认朝上） */
-  protected tileAt(name: string, wx: number, wy: number, alpha: number, angle = 0): void {
-    const img = this.tex[name];
-    if (!img) return;
-    const c = this.cell;
-    const ctx = this.ctx;
-    ctx.globalAlpha = alpha;
-    if (!angle) {
-      ctx.drawImage(img, wx - c / 2, wy - this.offsetY - c / 2, c, c);
-      return;
-    }
-    ctx.save();
-    ctx.translate(wx, wy - this.offsetY);
-    ctx.rotate(angle);
-    ctx.drawImage(img, -c / 2, -c / 2, c, c);
-    ctx.restore();
-  }
-
-  protected glow(sprite: HTMLCanvasElement, wx: number, wy: number, radius: number, alpha: number): void {
-    if (alpha <= 0.01) return;
-    this.ctx.globalAlpha = Math.min(1, alpha);
-    this.ctx.drawImage(sprite, wx - radius, wy - this.offsetY - radius, radius * 2, radius * 2);
-  }
-
-  protected flushGlows(glows: Glow[]): void {
-    this.ctx.globalCompositeOperation = 'lighter';
-    for (const [s, x, y, r, a] of glows) this.glow(s, x, y, r, a);
-    this.ctx.globalCompositeOperation = 'source-over';
-  }
-
-  /** 红石粉：按连接方向画十字/直线，颜色随信号强度 0~15 变化 */
-  protected dust(cx: number, cy: number, power: number, conn: number, alpha: number): void {
-    const C = this.cell;
-    const u = C / 16;
-    const ctx = this.ctx;
-    const x = cx * C;
-    const y = cy * C - this.offsetY;
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = DUST_COLORS[clamp(Math.round(power), 0, 15)];
-    if (!conn) {
-      ctx.fillRect(x + 5 * u, y + 7 * u, 6 * u, 2 * u);
-      ctx.fillRect(x + 7 * u, y + 5 * u, 2 * u, 6 * u);
-      return;
-    }
-    ctx.fillRect(x + 6 * u, y + 6 * u, 4 * u, 4 * u);
-    if (conn & 1) ctx.fillRect(x + 7 * u, y, 2 * u, 6 * u);
-    if (conn & 2) ctx.fillRect(x + 10 * u, y + 7 * u, 6 * u, 2 * u);
-    if (conn & 4) ctx.fillRect(x + 7 * u, y + 10 * u, 2 * u, 6 * u);
-    if (conn & 8) ctx.fillRect(x, y + 7 * u, 6 * u, 2 * u);
-  }
 }
 
 /* =====================================================================
@@ -194,6 +53,7 @@ const K_LAMP = 4;
 const K_DECO = 5;
 const K_CHUTE = 6;
 const K_LEVER = 7;
+const K_INLET = 8;
 
 const COMPONENTS = [
   'redstoneTorch',
@@ -469,9 +329,13 @@ class RedstoneWall extends MachineLayer {
       }
     }
 
-    // 起点拉杆 + 终点向下的红石竖井（把信号送进 Y=-16）
-    const leverCell = idx(0, sy);
-    if (this.kind[leverCell] === K_WALL) this.kind[leverCell] = K_LEVER;
+    // 扫描线穿过接缝即驱动第一格。桌面将拉杆上移一格，避免起步时被观察者覆盖。
+    this.clock[0] = 0;
+    const inlet = entryShaftX();
+    for (let y = 0; y <= sy; y++) this.kind[idx(inlet, y)] = K_INLET;
+    this.kind[idx(inlet, sy - (perRow === 3 ? 1 : 0))] = K_LEVER;
+    // 首个活塞移走后也要有完整的横线，不能让随机元件占用起步格。
+    for (let x = inlet + 1; x < sx; x++) this.kind[idx(x, sy)] = K_INLET;
     for (let y = ey + 1; y < rows; y++) this.kind[idx(ex, y)] = K_CHUTE;
 
     // 配方 6 的 TNT 独立接到右侧竖线。两列和单列时改接卡片边缘的主线。
@@ -572,6 +436,16 @@ class RedstoneWall extends MachineLayer {
       for (let x = 0; x < cols; x++) {
         const c = idx(x, y);
         const k = this.kind[c];
+        if (k === K_INLET || k === K_LEVER) {
+          if (y < sy) this.conn[c] = 5;
+          else if (x === inlet) this.conn[c] = 3;
+          else {
+            this.conn[c] = 10;
+            if ([K_WIRE, K_LAMP].includes(this.kind[c - cols])) this.conn[c] |= 1;
+            if ([K_WIRE, K_LAMP].includes(this.kind[c + cols])) this.conn[c] |= 4;
+          }
+          continue;
+        }
         if (k !== K_PATH && k !== K_WIRE && k !== K_CHUTE) continue;
         let m = 0;
         DIR_VECTORS.forEach(([ox, oy], d) => {
@@ -586,10 +460,12 @@ class RedstoneWall extends MachineLayer {
           const nk = this.kind[nc];
           if (k === K_PATH) {
             if (nk === K_PATH && Math.abs(this.pathAt[nc] - this.pathAt[c]) === 1) m |= bit;
+            else if (this.pathAt[c] === 0 && bit === 8) m |= bit;
             else if (nk === K_CHUTE || nk === K_WIRE || nc === branch) m |= bit;
           } else if (k === K_CHUTE) {
             if (bit === 1 || bit === 4) m |= bit;
-          } else if (nk === K_WIRE || nk === K_LAMP || nk === K_BAND || nk === K_PATH || nk === K_DECO) {
+          } else if (nk === K_WIRE || nk === K_LAMP || nk === K_BAND || nk === K_PATH || nk === K_DECO
+            || (nk === K_INLET && nx > inlet)) {
             m |= bit;
           }
         });
@@ -615,7 +491,8 @@ class RedstoneWall extends MachineLayer {
     }
     const k = Math.floor(this.position);
     const f = this.position - k;
-    const started = this.position > 0;
+    const started = y >= 0;
+    const inletDepth = (this.path[0].y + 1) * clamp(1 + y / (2 * C), 0, 1);
     const done = k >= L - 1;
     const wallA = 0.24 + 0.04 * d;
     const compA = 0.91;
@@ -667,8 +544,17 @@ class RedstoneWall extends MachineLayer {
             this.drawComp(c, active, i, cx, cy, time, fresh ? 0.98 : kd === K_BAND ? 0.74 : 0.48, glowMul, glows);
             break;
           }
+          case K_INLET: {
+            const on = cy + 1 <= inletDepth;
+            if (cy === this.path[0].y) this.tile('smoothStone', cx, cy, .57);
+            this.dust(cx, cy, on ? 15 : 0, this.conn[i], 1);
+            if (on) glows.push([this.redGlow, wx, wy, C * 0.82, 0.44]);
+            break;
+          }
           case K_LEVER:
-            this.tile(started ? 'leverOn' : 'leverOff', cx, cy, compA);
+            this.dust(cx, cy, started ? 15 : 0, this.conn[i], .85);
+            this.tile(started ? 'leverOn' : 'leverOff', cx, cy, 1);
+            if (started) glows.push([this.redGlow, wx, wy, C, 0.55]);
             break;
           case K_CHUTE:
             this.dust(cx, cy, done ? 15 : 0, this.conn[i] || 5, compA);
@@ -681,7 +567,7 @@ class RedstoneWall extends MachineLayer {
     }
 
     this.flushGlows(glows);
-    this.drawCarrier(k, f, done, 1, glowMul, time);
+    this.drawCarrier(k, f, done, started ? 1 : 0.75, started ? glowMul : 0, time);
     // 先画完整墙面，再叠加跨格粒子，避免被下一行方块盖掉。
     for (const block of this.tnt) {
       block.update(this.position, time, rebuilt);
@@ -690,6 +576,14 @@ class RedstoneWall extends MachineLayer {
       }
     }
     this.glass?.draw(this.ctx, this.offsetY, time);
+    // 透进玻璃的红光逐格减弱，保持接缝处的线宽和亮度连续。
+    if (inletDepth > 0 && r0 < inletDepth) {
+      const x = entryShaftX();
+      for (let row = r0; row < Math.floor(inletDepth); row++) {
+        if (this.kind[row * this.cols + x] !== K_INLET) break;
+        this.dust(x, row, 15, 5, .82 - .56 * row / this.path[0].y);
+      }
+    }
   }
 
   private drawComp(
@@ -798,7 +692,7 @@ class RedstoneWall extends MachineLayer {
     if (screenY < -3 * C || screenY > this.viewH + 3 * C) return;
 
     // 一格宽的推杆始终在卡片之间。
-    this.flushGlows([[this.redGlow, bx, by, C * 2.4, 0.85]]);
+    this.flushGlows([[this.redGlow, bx, by, C * 2.4, 0.85 * glowMul]]);
     ctx.globalAlpha = 0.84;
     ctx.fillStyle = '#120c12';
     ctx.fillRect(Math.min(qx - dir.x * C, bx) - C / 2 - u, Math.min(qy - dir.y * C, by) - this.offsetY - C / 2 - u,
@@ -826,8 +720,9 @@ class RedstoneWall extends MachineLayer {
     }
 
     if (obsOn) this.flushGlows([[this.redGlow, qx - dir.x * C, qy - dir.y * C, C * 0.7, 0.4 * glowMul]]);
-    this.flushGlows([[this.redGlow, bx, by, C * 2.2, 0.38 + 0.3 * glowMul]]);
+    this.flushGlows([[this.redGlow, bx, by, C * 2.2, 0.68 * glowMul]]);
     this.tileAt('redstoneBlock', bx, by, 1);
+    if (!glowMul) return;
     ctx.fillStyle = '#ff7258';
     ctx.globalAlpha = 0.9;
     ctx.fillRect(bx - C / 2, screenY - C / 2, C, u);
@@ -1303,11 +1198,12 @@ class MineTunnel extends MachineLayer {
 }
 
 /* =====================================================================
- * 调度：滚动时逐帧，停止滚动后限频播放环境动画，离开两段即暂停。
+ * 调度：滚动时逐帧，停止滚动后限频播放环境动画，离开地层即暂停。
  * ===================================================================*/
 
 // 同一条扫描线跨过地层接缝时，红石块到位，矿道逐格送电。
 export function initStrataMachines(readProbe = () => window.innerHeight * 0.53) {
+  const features = document.getElementById('features');
   const recipes = document.getElementById('recipes');
   const timeline = document.getElementById('timeline');
   if (!recipes || !timeline) return;
@@ -1323,8 +1219,10 @@ export function initStrataMachines(readProbe = () => window.innerHeight * 0.53) 
 
   const wall = new RedstoneWall(recipes, a[0], a[1]);
   const mine = new MineTunnel(timeline, b[0], b[1]);
-  const layers: MachineLayer[] = [wall, mine];
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const slots = features && pick(features);
+  const shelters = features && slots && new ShelterLayer(features, ...slots);
+  const layers: MachineLayer[] = shelters ? [shelters, wall, mine] : [wall, mine];
 
   let frame = 0;
   let idleTimer = 0;
@@ -1332,6 +1230,7 @@ export function initStrataMachines(readProbe = () => window.innerHeight * 0.53) 
     window.clearTimeout(idleTimer);
     if (!frame && layers.some(l => l.visible)) frame = requestAnimationFrame(render);
   };
+  shelters?.bind(invalidate, reduceMotion);
   function render(now: number): void {
     frame = 0;
     const daylight = readDaylight();
@@ -1339,7 +1238,8 @@ export function initStrataMachines(readProbe = () => window.innerHeight * 0.53) 
     for (const layer of layers) {
       if (layer.visible) layer.render(reduceMotion.matches ? 0 : now / 1000, daylight, probe);
     }
-    if ((mine.visible && mine.isSettling()) || (wall.visible && (wall.isSettling() || wall.hasBurst()))) invalidate();
+    if ((mine.visible && mine.isSettling()) || (wall.visible && (wall.isSettling() || wall.hasBurst()))
+      || (shelters?.visible && shelters.animating && !reduceMotion.matches)) invalidate();
     else if (!reduceMotion.matches && layers.some(l => l.visible)) idleTimer = window.setTimeout(invalidate, 46);
   }
   reduceMotion.addEventListener('change', invalidate);
@@ -1356,8 +1256,7 @@ export function initStrataMachines(readProbe = () => window.innerHeight * 0.53) 
 
   resizeAll();
   const ro = new ResizeObserver(scheduleResize);
-  ro.observe(recipes);
-  ro.observe(timeline);
+  layers.forEach(layer => ro.observe(layer.section));
   window.addEventListener('resize', scheduleResize);
   window.addEventListener('scroll', invalidate, { passive: true });
 
@@ -1372,9 +1271,24 @@ export function initStrataMachines(readProbe = () => window.innerHeight * 0.53) 
     },
     { rootMargin: '160px 0px' }
   );
-  io.observe(recipes);
-  io.observe(timeline);
+  layers.forEach(layer => io.observe(layer.section));
   return {
+    invalidate,
+    async applyPack(files: Record<string, string | File>) {
+      if (!shelters) return 0;
+      const tiles = await readShelterPack(files);
+      const count = Object.keys(tiles).length;
+      if (count) {
+        // 每次换包都从内置材质开始，不把上一个包的可选贴图留在房间里。
+        for (const key of Object.keys(shelters.tex)) delete shelters.tex[key];
+        Object.assign(shelters.tex, getTextures(), tiles);
+        shelters.resize();
+        const source = document.getElementById('texture-origin');
+        if (source) source.textContent = '浅层据点使用自定义资源包和创见自绘像素材质。';
+        invalidate();
+      }
+      return count;
+    },
     tntStops: wall.tntStops,
     get playingTnt() { return wall.visible && wall.hasBurst(true); },
   };

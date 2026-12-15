@@ -109,8 +109,140 @@ export function getTextures(): TexMap {
 function buildTextures(): TexMap {
   const t: TexMap = {};
 
+  // Y=48 的方块与物件。每个纹理只绘制一次，房间和标题图标共用。
+  t.dirt = make(g => {
+    g.noise(['#815638', '#986541', '#73462e', '#ac7850', '#80523b'], 181);
+    for (let i = 0; i < 14; i++) g.r(i * 7 % 16, i * 3 % 16, 2, 1, i % 4 ? '#512e2166' : '#948372');
+  });
+  t.grass = make(g => {
+    g.copy(t.dirt);
+    for (let x = 0; x < 16; x++) {
+      const fringe = 2 + Math.floor(hash3(x, 1, 183) * 4);
+      g.r(x, 0, 1, fringe + 1, '#4e4721');
+      g.noise(['#619235', '#7fac43', '#558636', '#85ae41'], x, x, 0, 1, fringe);
+      g.p(x, 0, x % 3 === 0 ? '#88b54e' : '#aacb53');
+    }
+  });
+  t.coarseDirt = make(g => g.noise(['#705236', '#735033', '#84654e', '#594030', '#a57c55'], 236));
+  t.gravel = make(g => g.noise(['#857d74', '#6c655d', '#95867f', '#70635b', '#514e4b'], 183));
+  t.andesite = make(g => g.noise(['#787571', '#8b847e', '#898583', '#726f6c'], 189));
+  t.cobble = make(g => {
+    g.noise(COBBLE, 193);
+    for (let y = 0; y < 16; y += 4) {
+      for (let x = -y % 7; x < 16; x += 7) {
+        g.r(x, y, 7, 1, '#4d4b4e');
+        g.r(x, y, 1, 4, '#585557');
+        g.r(x + 1, y + 1, 4, 1, '#91908c');
+        g.r(x + 5, y + 3, 2, 1, '#5d595b');
+      }
+    }
+  });
+  t.oak = make(g => {
+    g.noise(['#aa7042', '#b77b45', '#bb834f', '#a96e3b'], 194);
+    for (let y = 0; y < 16; y += 4) {
+      g.r(0, y, 16, 1, '#694021');
+      g.r(0, y + 1, 16, 1, '#ca9157');
+      g.r((y * 2 + 3) % 16, y, 1, 4, '#7a4b29');
+      g.r((y * 3 + 5) % 16, y + 2, 5, 1, '#8c522b');
+    }
+  });
+  t.log = make(g => {
+    g.noise(['#80502e', '#693e25', '#683f22', '#754428'], 196);
+    for (let i = 0; i < 16; i++) {
+      g.r(i, i * 5 % 13, 1, 9, i % 3 ? '#482513aa' : '#b87b42bb');
+      g.r(i, 0, 1, i * 5 % 4, i % 2 ? '#593019' : '#a56c3a');
+    }
+    g.r(0, 0, 1, 16, '#bf8b4d');
+    g.r(15, 0, 1, 16, '#3a2517');
+  });
+  t.bookshelf = make(g => {
+    const covers = ['#af4736','#3a887c','#7655a3','#366391','#bd8545','#673146','#57823f'];
+    g.r(0, 0, 16, 16, '#241526');
+    for (const y of [0, 8]) {
+      g.r(0, y, 16, 1, '#ae7241');
+      g.r(0, y + 7, 16, 1, '#5f331f');
+      for (let x = 1; x < 15; x += 2) {
+        const k = Math.floor(hash3(x, y, 190) * covers.length);
+        const h = 6 - k % 3;
+        g.r(x, y + 7 - h, 2, h, covers[k]);
+        g.r(x + 1, y + 7 - h, 1, h, '#150d2444');
+        g.r(x, y + 8 - h, 2, 1, '#ffe2a454');
+      }
+    }
+  });
+  const metal = (colors: string[], edge: string, light: string) => make(g => {
+    g.noise(colors, 193);
+    g.r(0, 0, 16, 1, light);
+    g.r(0, 1, 1, 14, light);
+    g.r(0, 15, 16, 1, edge);
+    g.r(15, 1, 1, 14, edge);
+    for (const x of [2, 12]) for (const y of [2, 12]) g.r(x, y, 2, 2, edge);
+  });
+  t.copper = metal(['#b46240', '#bd6746', '#c07252'], '#783d30', '#f8ad7d');
+  t.emerald = metal(['#169870', '#0c9362', '#11ab76'], '#084e49', '#75f7b2');
+  t.beacon = make(g => {
+    g.r(0, 0, 16, 16, '#70e9fb');
+    g.r(1, 1, 14, 14, '#133945');
+    g.r(2, 12, 12, 3, '#232037');
+    g.r(3, 3, 10, 9, '#3fd7ca');
+    g.r(4, 4, 8, 7, '#bdfff6');
+    g.r(5, 5, 5, 4, '#f5ffff');
+    g.r(1, 1, 4, 1, '#fff');
+    g.p(2, 2, '#fff');
+  });
+  t.chest = make(g => {
+    g.r(0, 2, 16, 14, '#261715');
+    g.noise(['#bc732b','#ce8431','#c67c2a'], 191, 1, 3, 14, 12);
+    g.r(1, 3, 14, 1, '#ffca68');
+    g.r(1, 8, 14, 1, '#76451f');
+    g.r(1, 14, 14, 1, '#794721');
+    g.r(0, 7, 16, 1, '#281610');
+    g.r(6, 6, 4, 5, '#382820');
+    g.r(7, 6, 2, 4, '#bccacf');
+    g.r(7, 6, 2, 1, '#fff');
+  });
+  t.potion = make(g => {
+    g.r(6, 0, 4, 3, '#c57a41');
+    g.r(5, 2, 6, 2, '#e4f5ff');
+    g.r(6, 4, 4, 4, '#aab9ed');
+    g.r(4, 7, 8, 8, '#b8cafe');
+    g.r(3, 8, 10, 6, '#e4dcff');
+    g.r(4, 9, 8, 4, '#b346fc');
+    g.r(5, 12, 6, 2, '#7927c7');
+    g.r(5, 8, 2, 3, '#fff');
+    g.r(9, 10, 2, 1, '#f2b6fd');
+  });
+  t.diamond = make(g => {
+    for (let y = 0; y < 12; y++) {
+      const margin = y < 4 ? 5 - y : Math.round(2 + (y - 4) * .74);
+      g.r(margin, y + 2, 16 - margin * 2, 1, '#075b73');
+      g.r(margin + 1, y + 2, 14 - margin * 2, 1, y < 4 ? '#a7fffa' : '#35cede');
+    }
+    g.r(3, 5, 10, 1, '#eaffff');
+    g.r(6, 4, 2, 5, '#fff');
+  });
+  t.bread = make(g => {
+    for (let i = 0; i < 9; i++) {
+      g.r(1 + i, 8 - Math.round(i * .7), 6, 7, '#592713');
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = 2 + i, y = 9 - Math.round(i * .7);
+      g.r(x, y, 4, 5, '#e99230');
+      g.r(x, y, 3, 3, '#ffce62');
+      if (i % 3 === 1) g.r(x, y, 1, 3, '#b2601d');
+    }
+    g.r(3, 10, 2, 2, '#ffe299');
+  });
+
   // ---------- 石材 ----------
   t.stone = make((g) => g.noise(['#7f7f7f', '#868686', '#777777', '#8f8f8f', '#6d6d6d'], 11));
+
+  for (const key of ['coal','copper','iron']) {
+    t[key + 'Ore'] = make(g => {
+      g.copy(t.stone);
+      oreSpots(g, ORE_COLORS[key], 206 + key.length);
+    });
+  }
 
   t.stoneBricks = make((g) => {
     g.noise(['#7a7a7a', '#818181', '#747474', '#6c6c6c', '#888888'], 12);

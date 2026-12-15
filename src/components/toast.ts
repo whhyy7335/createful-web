@@ -15,10 +15,17 @@ function ensureStack(): HTMLElement {
 /**
  * 弹出 Minecraft 风格「进度达成」通知条
  */
-export function showAdvancement(title: string, subtitle: string, icon = '⛏️'): void {
+export function showAdvancement(title: string, subtitle: string, icon = '⛏️', group?: string): void {
   const stack = ensureStack();
   const toast = document.createElement('div');
   toast.className = 'mc-toast';
+  if (group) {
+    toast.dataset.group = group;
+    const previous = Array.from(stack.children).filter(el => (el as HTMLElement).dataset.group === group);
+    const same = previous.find(el => el.querySelector('.mc-toast__title')?.textContent === title);
+    if (same) same.remove();
+    else if (previous.length >= 2) previous[0].remove();
+  }
   toast.innerHTML = `
     <span class="mc-toast__icon" aria-hidden="true">${icon}</span>
     <div class="mc-toast__text">

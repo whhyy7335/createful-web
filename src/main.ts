@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import './styles/tokens.css';
 import './styles/main.css';
 import './styles/strata.css';
@@ -33,6 +34,7 @@ function renderSections(): void {
       btn.type = 'button';
       btn.className = 'altitude-stop mono';
       btn.dataset.stratumTarget = s.id;
+      btn.setAttribute('aria-label', s.yLabel + ' ' + s.name);
       btn.innerHTML = `<span>${s.name}</span><strong>${s.yLabel}</strong>`;
       stopsEl.appendChild(btn);
     });
@@ -40,20 +42,29 @@ function renderSections(): void {
 
   const featuresEl = document.getElementById('features-grid');
   if (featuresEl) {
-    const iconSvg: Record<string, string> = {
-      perf: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0-3 11v3h6v-3a6 6 0 0 0-3-11zM9 20h6M10 17h4"/></svg>',
-      community: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10 12 3l8 7v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9 21v-7h6v7"/></svg>',
-      staff: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 6a3 3 0 0 1 0 6M18 20v-2a4 4 0 0 0-2-3.5"/></svg>',
+    const actions = {
+      perf: ['红石信标机房', '反作弊巡检'],
+      community: ['没上锁的温馨木屋', '偷看没锁的箱子'],
+      staff: ['学生党附魔维护站', '触发深夜维护'],
     };
-    featuresEl.innerHTML = FEATURES.map(
-      (f, idx) => `
-      <article class="feature-card reveal" style="transition-delay:${idx * 70}ms">
-        <div class="feature-card__icon" aria-hidden="true">${iconSvg[f.icon]}</div>
-        <h3>${f.title}<small>${f.en}</small></h3>
-        <p>${f.bodyHtml}</p>
-      </article>
-    `
-    ).join('');
+    featuresEl.innerHTML = FEATURES.map(f => {
+      const [room, action] = actions[f.icon];
+      return `
+        <article class="feature-card" data-room="${f.icon}">
+          <button class="feature-card__window" type="button" data-interact
+            aria-label="${room}，${action}" title="${action}"></button>
+          <div class="feature-card__body">
+            <h3><canvas width="16" height="16" aria-hidden="true"></canvas>
+              ${f.title}<small lang="en">${f.en}</small></h3>
+            <p><span>${f.bodyHtml.split('<br>').join('</span><span>')}</span></p>
+            ${f.icon === 'staff'
+              ? '<a class="feature-card__action" href="#team">去 Y=-56 见见大家<span aria-hidden="true">↓</span></a>'
+              : `<button class="feature-card__action" type="button" data-interact>
+                   <span class="feature-card__verb">${action}</span><span aria-hidden="true">→</span>
+                 </button>`}
+          </div>
+        </article>`;
+    }).join('');
   }
 
   const recipesEl = document.getElementById('recipes-grid');
@@ -226,7 +237,7 @@ function initMobileMenu(): void {
   });
 }
 
-function initWorldHud(): void {
+function initWorldHud(onDayChange?: () => void): void {
   const surface = document.getElementById('surface');
   const worldContainer = document.getElementById('voxel-world');
   const spawnBadge = document.getElementById('spawn-float-badge');
@@ -338,6 +349,7 @@ function initWorldHud(): void {
 
   // 恢复动态时间驱动主题 + 红石时间机器
   const dayCycle = initDayCycle(world);
+  if (onDayChange) dayCycle.onChange(onDayChange);
   initTimeMachine(dayCycle);
   initMcChat(dayCycle);
 }
@@ -352,8 +364,16 @@ function bootstrap(): void {
   initCountUp();
   initHeaderScrollTheme();
   initMobileMenu();
-  initStrataMachines();
-  initWorldHud();
+  const machines = initStrataMachines();
+  // 完整资源包可能有几千张图片，只打包浅层据点实际使用的文件。
+  const pack = import.meta.glob<string>([
+    './assets/minecraft/textures/block/{grass_block_side,dirt,coarse_dirt,gravel,stone,andesite,cobblestone,stone_bricks,cracked_stone_bricks,smooth_stone,deepslate}.png',
+    './assets/minecraft/textures/block/{coal_ore,iron_ore,copper_ore,redstone_ore,oak_planks,oak_log,bookshelf,copper_block,emerald_block,beacon}.png',
+    './assets/minecraft/textures/block/{redstone_lamp,redstone_lamp_on,copper_bulb_lit,crafter_north,repeater_on,enchanting_table_side,campfire_fire,chest_front}.png',
+    './assets/minecraft/textures/item/{lantern,brewing_stand,diamond,bread,potion}.png',
+  ], { eager: true, query: '?url', import: 'default' });
+  if (Object.keys(pack).length) void machines?.applyPack(pack);
+  initWorldHud(machines?.invalidate);
   void initServerPulse();
 
   document.getElementById('hero-copy-ip')?.addEventListener('click', () => void copyServerIp());
