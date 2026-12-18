@@ -76,11 +76,11 @@ function renderSections(): void {
     recipesEl.innerHTML = RECIPES.map(
       (r, idx) => `
       <article class="recipe-card reveal" style="--reveal-delay:${(idx % 3) * 65}ms">
-        <div class="recipe-card__media">
+        <button type="button" class="recipe-card__media" data-recipe-index="${idx}" aria-haspopup="dialog" aria-label="放大${r.name}截图">
           <img src="${r.image}" alt="${r.name}服务器截图" loading="lazy" decoding="async" width="${r.width}" height="${r.height}">
           <span class="recipe-card__idx mono">${r.index}</span>
           <span class="recipe-card__cat">${r.category}</span>
-        </div>
+        </button>
         <div class="recipe-card__body">
           <h3>${r.name}</h3>
           <p class="recipe-card__desc">${r.desc}</p>

@@ -154,15 +154,78 @@ body.is-deep-stratum .altitude-ruler {
   width: min(100% - var(--gutter) * 2, var(--max-w));
 }
 
+#features { --stratum-accent: #4ade80; }
+#recipes { --stratum-accent: #f87171; }
+#timeline { --stratum-accent: #fbbf24; }
+
 :is(#features, #recipes, #timeline) .stratum__head {
+  position: relative;
   width: fit-content;
-  padding: 20px 28px 22px;
+  max-width: 100%;
+  padding: 18px 24px 20px;
   margin-bottom: calc(3.35 * var(--cell));
-  border-left: 4px solid var(--amber-bright);
-  color: #f5f7fc;
-  background: linear-gradient(105deg, #11121afc, #141720e8 70%, #171b28b3);
-  box-shadow: 0 10px 24px #0003;
-  backdrop-filter: blur(7px);
+  border: 1px solid #d9efff36;
+  border-radius: 12px;
+  color: #fafcff;
+  background: linear-gradient(115deg, #0e131f99, #0a0e1878);
+  box-shadow: inset 0 1px #ffffff20, 0 8px 22px #040a1638;
+  -webkit-backdrop-filter: blur(12px) saturate(125%) contrast(.7) brightness(.7);
+  backdrop-filter: blur(12px) saturate(125%) contrast(.7) brightness(.7);
+  text-shadow: 0 2px 10px #0008;
+}
+
+:is(#features, #recipes, #timeline) .stratum__head::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 7px;
+  --stroke: linear-gradient(var(--stratum-accent) 0 0);
+  background:
+    var(--stroke) left top, var(--stroke) left top,
+    var(--stroke) right top, var(--stroke) right top,
+    var(--stroke) left bottom, var(--stroke) left bottom,
+    var(--stroke) right bottom, var(--stroke) right bottom;
+  background-size: 6px 1.5px, 1.5px 6px;
+  background-repeat: no-repeat;
+  opacity: .86;
+}
+
+:is(#features, #recipes, #timeline) .stratum__head::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  top: -1px;
+  left: 21px;
+  width: min(38%, 118px);
+  height: 2px;
+  background: linear-gradient(90deg, var(--stratum-accent), transparent);
+}
+
+:is(#features, #recipes, #timeline) .stratum__tag {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #fff;
+  color: color-mix(in srgb, var(--stratum-accent) 44%, white);
+  line-height: 1.45;
+}
+:is(#features, #recipes, #timeline) .stratum__tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  transform: rotate(45deg);
+  background: var(--stratum-accent);
+  box-shadow: 0 0 9px var(--stratum-accent);
+}
+:is(#features, #recipes, #timeline) .stratum__title { line-height: 1.34; }
+:is(#features, #recipes, #timeline) .stratum__lede {
+  color: #edf2fa;
+  opacity: 1;
+  text-wrap: pretty;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :is(#features, #recipes, #timeline) .stratum__head { background: #101929d9; }
 }
 
 #recipes .recipes-grid {
@@ -229,7 +292,12 @@ body.is-deep-stratum .altitude-ruler {
 }
 @media (max-width: 600px) {
   :is(#features, #recipes, #timeline) { --cell: 28px; --gutter: 14px; }
-  :is(#features, #recipes, #timeline) .stratum__head { padding: 12px 16px; }
+  :is(#features, #recipes, #timeline) .stratum__head {
+    padding: 14px 16px;
+    max-width: calc(100% - 46px);
+  }
+  :is(#features, #recipes, #timeline) .stratum__lede { font-size: .86rem; }
+  :is(#features, #recipes, #timeline) .stratum__tag { font-size: clamp(.61rem, 2.75vw, .74rem); letter-spacing: .02em; }
   #recipes .recipes-grid { row-gap: var(--cell); }
   #recipes .recipe-card { margin-left: calc(2.3 * var(--cell)); }
   #recipes .recipe-card:nth-child(n+4) { margin: 0 calc(2.3 * var(--cell)) 0 0; }
@@ -240,8 +308,7 @@ body.is-deep-stratum .altitude-ruler {
   #timeline .tl-item::after { left: -15px; }
   #timeline .tl-item h3 { font-size: 1rem; }
   #timeline .tl-item p { font-size: 0.84rem; }
-  #timeline .stratum__head { width: 65%; }
-  #timeline .stratum__lede { font-size: 0.86rem; }
+  #timeline .stratum__head { width: max(65%, min(100%, 220px)); }
 }
 @media (max-width: 369px) {
   :is(#features, #recipes, #timeline) { --cell: 24px; }
@@ -327,10 +394,8 @@ body.is-deep-stratum .altitude-ruler {
 
 #features .stratum__head {
   margin-bottom: max(24px, .65 * var(--cell));
-  padding-block: 12px;
 }
 
-#features .stratum__title { margin-bottom: 0; }
 .features-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -437,7 +502,10 @@ body.is-deep-stratum .altitude-ruler {
     width: min(100% - var(--cell) - 26px, 508px);
     margin-left: calc(var(--cell) + 10px);
   }
-  #recipes .stratum__head { margin-left: calc(var(--cell) - 6px); }
+  #recipes .stratum__head {
+    margin-left: calc(var(--cell) - 6px);
+    max-width: calc(100% - var(--cell) - 40px);
+  }
   .feature-card h3 { font-size: 1.15rem; gap: 7px; }
   .feature-card__body { padding: 16px; }
 }
@@ -464,7 +532,13 @@ body.is-deep-stratum .altitude-ruler {
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: #27231e;
+  border: 0;
+  width: 100%;
+  padding: 0;
+  cursor: zoom-in;
+  text-align: left;
 }
+.recipe-card__media:focus-visible { outline-offset: -4px; }
 
 .recipe-card__media img {
   width: 100%;

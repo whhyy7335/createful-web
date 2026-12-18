@@ -1,4 +1,4 @@
-import { GALLERY } from '../data/content';
+import { GALLERY, RECIPES } from '../data/content';
 import { reducedMotion, setPanelOpen } from './motion';
 
 export function initGalleryLightbox(): void {
@@ -9,10 +9,12 @@ export function initGalleryLightbox(): void {
   const closeBtn = document.getElementById('lb-close');
   const prevBtn = document.getElementById('lb-prev');
   const nextBtn = document.getElementById('lb-next');
-  const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-gallery-index]'));
+  const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-gallery-index], [data-recipe-index]'));
 
   if (!modal || !imgEl || !captionEl || !counterEl || !triggers.length) return;
 
+  const recipePhotos = RECIPES.map(({ image, name }) => ({ src: image, alt: name + '服务器截图', caption: name + ' · 玩法截图' }));
+  let items: {src: string; alt: string; caption: string}[] = GALLERY;
   let current = 0;
   let trigger: HTMLButtonElement | null = null;
   let request = 0;
@@ -20,8 +22,8 @@ export function initGalleryLightbox(): void {
 
   const show = async (index: number, direction = 0) => {
     const id = ++request;
-    current = (index + GALLERY.length) % GALLERY.length;
-    const item = GALLERY[current];
+    current = (index + items.length) % items.length;
+    const item = items[current];
     if (direction) {
       // 快速翻页时保留旧画面，最后选中的图片解码后才替换。
       const image = new Image();
@@ -33,7 +35,7 @@ export function initGalleryLightbox(): void {
     imgEl.src = item.src;
     imgEl.alt = item.alt;
     captionEl.textContent = item.caption;
-    counterEl.textContent = `${current + 1} / ${GALLERY.length}`;
+    counterEl.textContent = `${current + 1} / ${items.length}`;
     if (direction && !reducedMotion.matches) {
       change = imgEl.animate([
         { translate: `${direction * 28}px 0`, opacity: .35, scale: .987 },
@@ -44,7 +46,10 @@ export function initGalleryLightbox(): void {
 
   const open = (btn: HTMLButtonElement) => {
     trigger = btn;
-    void show(Number(btn.dataset.galleryIndex || 0));
+    const recipe = btn.dataset.recipeIndex;
+    items = recipe === undefined ? GALLERY : recipePhotos;
+    modal.setAttribute('aria-label', recipe === undefined ? '作品大图查看' : '服务器配方截图');
+    void show(Number(recipe ?? btn.dataset.galleryIndex ?? 0));
     setPanelOpen(modal, true);
     document.body.style.overflow = 'hidden';
     closeBtn?.focus({ preventScroll: true });

@@ -5,6 +5,7 @@ import { LANDMARKS, LandmarkData } from '../data/settlements';
 import { buildIslands } from './islands';
 import { ISLANDS, islandIds, type Destination, type IslandId } from '../data/islands';
 import { createFlights, frameIsland } from './cluster-camera';
+import { bindClusterInput, constrainOrbit } from './cluster-input';
 
 export interface WorldController {
   focusIsland: (id: Destination) => void;
@@ -19,7 +20,7 @@ interface WorldCallbacks {
   onHoverLandmark: (landmark: LandmarkData | null, clientX: number, clientY: number) => void;
   onSelectLandmark: (landmark: LandmarkData | null) => void;
   onProject: (id: IslandId, x: number, y: number, visible: boolean) => void;
-  onLayout: (width: number, height: number) => void;
+  onLayout: (width: number, height: number, distant: boolean) => void;
   onDestination: (id: Destination) => void;
 }
 
@@ -87,8 +88,6 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(DEFAULT_TARGET);
   controls.dampingFactor = 0.055;
-  controls.enablePan = false;
-  controls.enableZoom = false;
   controls.minDistance = 16;
   controls.maxDistance = 450;
   controls.minPolarAngle = 0.24;
@@ -574,15 +573,12 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  let downX = 0,
-    downY = 0;
   let hoveredId: string | null = null;
-  let lastPointer = -1;
   const modelBounds = islands.models.map((model) => new THREE.Box3().setFromObject(model));
 
-  function pick(e: PointerEvent) {
+  function pick(clientX: number, clientY: number) {
     const rect = renderer.domElement.getBoundingClientRect();
-    pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((e.clientY - rect.top) / rect.height) * 2);
+    pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2);
     raycaster.setFromCamera(pointer, camera);
     // 先排除未命中的包围盒，再以可见体素面为准，避免点到前景岛背后的建筑。
     const candidates = islands.models.filter((_, index) => raycaster.ray.intersectsBox(modelBounds[index]));
@@ -622,22 +618,9 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     clearHover();
   }
 
-  function onPointerDown(e: PointerEvent) {
-    lastPointer = e.isPrimary ? e.pointerId : -1;
-    downX = e.clientX;
-    downY = e.clientY;
-    clearHover();
-  }
   function onPointerMove(e: PointerEvent) {
-    if (e.buttons) {
-      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 4) {
-        lastPointer = -1;
-        if (!manual || targetDistance !== null) manualControl();
-      }
-      return;
-    }
-    if (e.pointerType !== 'mouse' || flight.active) return;
-    const hit = pick(e);
+    if (e.buttons || e.pointerType !== 'mouse' || flight.active) return;
+    const hit = pick(e.clientX, e.clientY);
     if (!hit) {
       clearHover();
       return;
@@ -650,19 +633,10 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     callbacks.onHoverLandmark(island ? null : hit, e.clientX, e.clientY);
   }
 
-  function onPointerUp(e: PointerEvent) {
-    if (e.button !== 0 || lastPointer !== e.pointerId || Math.hypot(e.clientX - downX, e.clientY - downY) > 6)
-      return;
-    lastPointer = -1;
-    const hit = pick(e);
+  function tap(x: number, y: number) {
+    const hit = pick(x, y);
     if (typeof hit === 'string') focusIsland(hit);
     else if (hit) focusLandmark(hit.id);
-  }
-
-  function onWheel(e: WheelEvent) {
-    if (!e.ctrlKey && !e.metaKey) return;
-    e.preventDefault();
-    zoomBy(e.deltaY > 0 ? 5 : -5);
   }
 
   function zoomBy(delta: number) {
@@ -681,6 +655,7 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     const w = container.clientWidth,
       h = container.clientHeight;
     const map = destination === 'overview';
+    const distant = camera.position.distanceTo(controls.target) >= 180;
     for (const id of islandIds) {
       const item = ISLANDS[id];
       anchor.fromArray(item.origin);
@@ -691,11 +666,10 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
       const visible =
         Math.abs(anchor.z) < 1 &&
         !selectedId &&
-        (!flight.active || map) &&
-        (map || destination === id || y > 100);
+        (!flight.active || map);
       callbacks.onProject(id, x, y, visible);
     }
-    callbacks.onLayout(w, h);
+    callbacks.onLayout(w, h, distant);
   }
 
   const updateBounds = () => {
@@ -707,15 +681,15 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
   flight.move(shot(welcome ? 'overview' : 'hub'), 0);
   if (!welcome) destination = 'hub';
   callbacks.onDestination(destination);
-  // 触屏竖滑交给页面，横向拖动仍交给相机。
-  renderer.domElement.style.touchAction = 'pan-y';
-
+  const unbindInput = bindClusterInput(renderer.domElement, controls, {
+    takeOver: manualControl,
+    clearHover,
+    tap,
+    zoom: zoomBy,
+  });
   renderer.domElement.style.cursor = 'grab';
-  renderer.domElement.addEventListener('pointerdown', onPointerDown);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
-  renderer.domElement.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('pointerleave', clearHover);
-  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
   function onResize(): void {
     const w = container.clientWidth || window.innerWidth;
@@ -793,7 +767,10 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
       camera.position.copy(controls.target).add(zoomDirection.setLength(next));
       if (finish) targetDistance = null;
     }
-    if (!flight.active) controls.update(dt);
+    if (!flight.active) {
+      controls.update(dt);
+      constrainOrbit(camera, controls);
+    }
     for (const child of cloudGroup.children) {
       const { speed, offset } = child.userData as { speed: number; offset: number };
       if (!reduce) child.position.x += Math.sin(nowSec * 0.15 + offset) * speed * dt;
@@ -832,11 +809,9 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
       reducedMotion.removeEventListener('change', syncMotion);
       observer.disconnect();
       window.removeEventListener('resize', onResize);
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      unbindInput();
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointerleave', clearHover);
-      renderer.domElement.removeEventListener('wheel', onWheel);
       controls.dispose();
       const disposed = new Set<THREE.Material>();
       scene.traverse((obj) => {

@@ -59,7 +59,7 @@ export function initTimeMachine(dayCycle: DayController): void {
 
   dayCycle.onChange(syncUi);
 
-  const setOpen = (next: boolean) => {
+  const setOpen = (next: boolean, restoreFocus = true) => {
     isOpen = next;
     setPanelOpen(panel, next);
     toggle.setAttribute('aria-expanded', String(next));
@@ -68,11 +68,16 @@ export function initTimeMachine(dayCycle: DayController): void {
       syncUi(dayCycle.getHour(), dayCycle.isManual());
     } else {
       cancelAnimationFrame(travel);
-      toggle.focus({ preventScroll: true });
+      if (restoreFocus) toggle.focus({ preventScroll: true });
     }
   };
 
   toggle.addEventListener('click', () => setOpen(!isOpen));
+  document.addEventListener('click', e => {
+    if (isOpen && e.target instanceof Element && e.target.closest('.cluster-dock, .cluster-map, .island-pin, .surface-canvas')) {
+      setOpen(false, false);
+    }
+  }, true);
   closeBtn?.addEventListener('click', () => setOpen(false));
 
   slider.addEventListener('pointerdown', () => cancelAnimationFrame(travel));
