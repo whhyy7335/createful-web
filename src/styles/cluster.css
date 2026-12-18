@@ -1,0 +1,309 @@
+/* Y=64 两翼从同一颗星图按钮展开，主岛始终在中间。 */
+.surface-hero:not([data-view='hub']) .hero-floating {
+  opacity: 0;
+  transform: translateY(-12px);
+}
+.hero-pulse-pill {
+  display: none;
+}
+.hero-pulse-pill.is-fallback {
+  display: flex;
+  width: fit-content;
+}
+body[data-phase='day'] .hud-header:not(.is-scrolled) {
+  color: #17263d;
+  background: linear-gradient(180deg, #eff9ff91, transparent);
+}
+body[data-phase='day'] .hud-header:not(.is-scrolled) .hud-brand small {
+  color: #ab5305;
+}
+.cluster-map {
+  position: absolute;
+  z-index: 15;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.cluster-wing,
+.cluster-toggle,
+.island-pin,
+.pin-hint {
+  color: #f6f9ff;
+  background: linear-gradient(140deg, #18243af0, #0b1323e6);
+  border: 1px solid #d9efff38;
+  box-shadow:
+    0 6px 18px #04081933,
+    inset 0 1px #ffffff0c;
+  border-radius: 26px;
+  backdrop-filter: blur(12px);
+  white-space: nowrap;
+}
+.cluster-map button,
+.island-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.81rem;
+  font-weight: 700;
+  transition:
+    opacity 0.2s,
+    background-color 0.24s,
+    border-color 0.24s,
+    box-shadow 0.25s,
+    scale 0.27s var(--ease-release),
+    translate 0.35s var(--ease-spring);
+}
+.cluster-toggle {
+  pointer-events: auto;
+  height: 43px;
+  padding: 0 17px;
+  z-index: 1;
+  border-color: #ffcc7880;
+}
+.cluster-toggle svg {
+  color: #ffbf4c;
+  transition: transform 0.44s var(--ease-spring);
+}
+.is-expanded .cluster-toggle svg {
+  transform: rotate(90deg);
+  color: #71ebdb;
+}
+.is-expanded .cluster-toggle {
+  border-color: #7aebdba6;
+}
+.cluster-wing {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+  justify-self: start;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-30%) scale(0.65, 0.8);
+  transform-origin: left;
+  transition:
+    transform 0.42s var(--ease-spring),
+    opacity 0.2s,
+    visibility 0.32s;
+}
+#cluster-left {
+  justify-self: end;
+  transform-origin: right;
+  transform: translateX(30%) scale(0.65, 0.8);
+}
+.cluster-map.is-expanded .cluster-wing {
+  visibility: visible;
+  pointer-events: auto;
+  transform: none !important;
+  opacity: 1;
+}
+.cluster-wing button {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e7eef7;
+  border-radius: 22px;
+}
+.cluster-wing [aria-pressed='true'],
+.cluster-wing button:hover {
+  color: var(--island);
+  background: color-mix(in srgb, var(--island) 12%, transparent);
+  border-color: color-mix(in srgb, var(--island) 40%, transparent);
+}
+.island-gem {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: var(--island);
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--island) 55%, transparent);
+}
+.island-pins {
+  position: absolute;
+  z-index: 11;
+  inset: 0;
+  pointer-events: none;
+}
+.island-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-height: 34px;
+  padding: 6px 13px;
+  font-size: 0.78rem;
+  opacity: 0;
+  --press: 0.976;
+}
+.island-pin.is-visible {
+  opacity: 0.89;
+  pointer-events: auto;
+}
+.island-pin.is-current,
+[data-view='overview'] .island-pin.is-visible {
+  opacity: 1;
+}
+.island-pin:not(.is-visible) {
+  opacity: 0;
+}
+.island-pin.is-current {
+  border-color: color-mix(in srgb, var(--island) 55%, transparent);
+}
+.island-pin::after {
+  content: '';
+  position: absolute;
+  width: 1px;
+  height: 12px;
+  top: 100%;
+  left: 50%;
+  background: linear-gradient(var(--island), transparent);
+}
+.pin-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  padding: 6px 12px;
+  border-radius: 9px;
+  opacity: 0;
+  pointer-events: none;
+  translate: 0 -4px;
+  transition:
+    opacity 0.2s,
+    translate 0.24s;
+  font-weight: 500;
+}
+.island-pin:is(:hover, :focus-visible):not(.is-current) .pin-hint {
+  opacity: 1;
+  translate: 0;
+}
+.pin-action,
+.pin-address,
+.pin-total,
+.pin-count:empty,
+.island-pin[data-island='hub'].is-current b {
+  display: none;
+}
+.island-pin.is-current :is(.pin-action, .pin-address, .pin-total),
+[data-view='overview'] .pin-total {
+  display: inline;
+}
+.pin-action {
+  color: var(--island);
+  border-left: 1px solid #ffffff38;
+  padding-left: 9px;
+}
+.pin-total {
+  font-size: 0.74rem;
+  color: #d2dcea;
+}
+#server-recipes article + article {
+  margin-top: 24px;
+}
+.landmark-drawer__body[hidden] {
+  display: none;
+}
+body.has-landmark-drawer .island-pins {
+  visibility: hidden;
+}
+@media (hover: hover) and (pointer: fine) {
+  .island-pin:hover,
+  .cluster-toggle:hover {
+    translate: 0 -2px;
+    border-color: var(--island, #ffbc55);
+    opacity: 1;
+    box-shadow: 0 5px 18px #03071655;
+    z-index: 1;
+  }
+}
+@media (max-width: 1120px) {
+  .cluster-map.is-expanded {
+    bottom: 64px;
+  }
+}
+@media (max-width: 760px) {
+  .cluster-map {
+    bottom: 10px;
+    width: calc(100% - 20px);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 4px;
+  }
+  .cluster-map.is-expanded {
+    bottom: 58px;
+  }
+  .cluster-wing,
+  #cluster-left {
+    flex-direction: column;
+    width: 100%;
+    border-radius: 18px;
+    padding: 3px;
+  }
+  .cluster-wing button {
+    width: 100%;
+    height: 34px;
+    padding: 0 3px;
+  }
+  .cluster-map button {
+    font-size: 0.74rem;
+    gap: 5px;
+  }
+  .cluster-toggle {
+    padding: 0 10px;
+    height: 38px;
+  }
+  .cluster-toggle svg {
+    width: 17px;
+  }
+  .cluster-map:not(.is-expanded) {
+    bottom: 60px;
+    display: block;
+    width: auto;
+  }
+  .cluster-map:not(.is-expanded) .cluster-wing {
+    position: absolute;
+  }
+  .island-pin {
+    font-size: 0.74rem;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .pin-hint {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  body.has-landmark-drawer .cluster-map {
+    visibility: hidden;
+  }
+}
+@media (max-width: 1120px) {
+  .surface-hero:has(.tm-panel.is-open) .cluster-map {
+    visibility: hidden;
+  }
+}
+@media (max-width: 380px) {
+  .cluster-toggle svg,
+  .cluster-wing .island-gem {
+    display: none;
+  }
+  .cluster-toggle {
+    padding-inline: 9px;
+  }
+  .cluster-map button {
+    font-size: 0.7rem;
+  }
+  .tm-trigger {
+    padding-inline: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cluster-map button,
+  .island-pin {
+    translate: none !important;
+    scale: none !important;
+  }
+}

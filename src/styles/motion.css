@@ -6,8 +6,8 @@
 :where(a, button) { -webkit-tap-highlight-color: transparent; }
 .skip-link:focus-visible { animation: log-in .2s var(--ease-silky); }
 .surface-canvas canvas:active { cursor: grabbing !important; }
-:is(.ui-btn, .hud-toggle, .ip-chip, .tm-trigger, .zoom-btn, .tm-jump-btn, .lm-pill,
-    .spawn-float-badge, .feature-card__action, .hud-brand, .hud-nav a, .hud-mobile-panel li a) {
+:is(.ui-btn, .hud-toggle, .ip-chip, .tm-trigger, .zoom-btn, .tm-jump-btn,
+    .feature-card__action, .hud-brand, .hud-nav a, .hud-mobile-panel li a) {
   transition:
     scale 270ms var(--ease-release),
     translate var(--motion-lift) var(--ease-spring),
@@ -20,7 +20,7 @@
   transition-duration: 70ms;
   transition-timing-function: ease-out;
 }
-:is(.feature-card__action, .hud-brand, .spawn-float-badge) { --press: .976; }
+:is(.feature-card__action, .hud-brand) { --press: .976; }
 .zoom-btn { --press: .87; }
 .hud-brand img, .tm-redstone-dot, .feature-card h3 canvas {
   transition: transform 310ms var(--ease-release);
@@ -143,15 +143,15 @@
 @media (hover: hover) and (pointer: fine) {
   .hud-brand:hover img { transform: rotate(-7deg) scale(1.08); }
   .hud-nav a:hover { opacity: 1; translate: 0 -1px; }
-  :is(.ui-btn, .ip-chip, .tm-trigger, .zoom-btn, .lm-pill, .tm-jump-btn, .feature-card__action,
-      .spawn-float-badge, .hud-toggle):hover { translate: 0 -2px; }
+  :is(.ui-btn, .ip-chip, .tm-trigger, .zoom-btn, .tm-jump-btn, .feature-card__action,
+      .hud-toggle):hover { translate: 0 -2px; }
   .ui-btn:hover { box-shadow: 0 6px 15px #d9770644; }
   .ui-btn:not(.ui-btn--soft, .ui-btn--dark-soft, .ui-btn--beacon):hover { background-color: #b45309; }
   :is(.ui-btn--soft, .ui-btn--dark-soft):hover { box-shadow: 0 5px 14px #0b102029; border-color: #f59e0b80; }
   .ui-btn--beacon:hover { box-shadow: 0 6px 22px #2dd4bf77; }
   .ip-chip:hover { background: #3a3027; }
   .tm-trigger:hover { border-color: #ef4444; }
-  .lm-pill:not(.is-active):hover, .zoom-btn:hover { background-color: #80808024; }
+  .zoom-btn:hover { background-color: #80808024; }
   .tm-jump-btn:not([aria-pressed="true"]):hover { background-color: #ffffff28; color: #fff; }
   .feature-card:hover { box-shadow: 0 15px 32px #05030588, 0 0 0 1px color-mix(in srgb, var(--light) 50%, transparent); }
   .feature-card:hover h3 canvas { transform: translateY(-1px) scale(1.09); }
@@ -238,7 +238,7 @@ body.has-landmark-drawer .hero-pulse-pill { pointer-events: none; }
 @keyframes badge-in { from { scale: .55; rotate: -12deg; } }
 
 @media (max-width: 640px) {
-  .tm-panel { transform-origin: 20% bottom; }
+  .tm-panel { transform-origin: calc(100% - 140px) bottom; }
   .landmark-drawer { --from: translateY(32px); transform-origin: center bottom; }
   .lightbox { padding: 12px; }
   .lightbox__nav { gap: 8px; font-size: .82rem; }
@@ -251,8 +251,8 @@ body.has-landmark-drawer .hero-pulse-pill { pointer-events: none; }
     scroll-behavior: auto !important;
   }
   .reveal:not(.is-revealed) { opacity: 1; }
-  :is(.hud-brand img, .hud-nav a, .ui-btn, .ip-chip, .tm-trigger, .zoom-btn, .lm-pill,
-      .tm-jump-btn, .feature-card__action, .feature-card__action span[aria-hidden], .spawn-float-badge,
+  :is(.hud-brand img, .hud-nav a, .ui-btn, .ip-chip, .tm-trigger, .zoom-btn,
+      .tm-jump-btn, .feature-card__action, .feature-card__action span[aria-hidden],
       .hud-toggle, .feature-card h3 canvas, .recipe-card, .gallery-card, .member-card,
       .ach-card, .recipe-card__media img, .gallery-card img, .skin-stage) {
     translate: none !important;

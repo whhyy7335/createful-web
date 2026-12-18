@@ -395,28 +395,6 @@ body[data-phase='dusk'] .hero-since {
 .pulse-dot[data-state='offline'] { background: #ef4444; }
 .pulse-dot[data-state='fallback'] { background: var(--amber); }
 
-.spawn-float-badge {
-  position: absolute;
-  z-index: 10;
-  transform: translate(-50%, -100%);
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--hud-surface);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border-warm);
-  color: var(--hud-text);
-  font-size: 0.76rem;
-  font-weight: 600;
-  white-space: nowrap;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
-}
-
-.spawn-float-badge[data-hidden='true'] { opacity: 0; pointer-events: none; }
-
 .world-tooltip {
   position: absolute;
   z-index: 20;
@@ -437,71 +415,13 @@ body[data-phase='dusk'] .hero-since {
 /* ==================== 底部控制条 + 红石时间机器 ==================== */
 .hero-hud-bottom {
   position: absolute;
-  left: 18px;
   right: 18px;
   bottom: 16px;
   z-index: 14;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  pointer-events: none;
-  transition: opacity 0.25s;
-}
-
-.hero-hud-bottom > * { pointer-events: auto; }
-
-.hud-hint {
-  padding: 7px 12px;
-  border-radius: 999px;
-  background: var(--hud-surface);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border-warm);
-  font-size: 0.76rem;
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
-.landmark-bar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 999px;
-  background: var(--hud-surface);
-  backdrop-filter: blur(10px);
-  border: 1px solid var(--border-warm);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.landmark-bar::-webkit-scrollbar { display: none; }
-
-.lm-pill {
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--hud-text);
-  background: transparent;
-  border: 0;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.lm-pill.is-active { background: var(--amber); color: #fff; }
-.lm-pill--village { color: #0d9488; }
-body[data-phase='night'] .lm-pill--village { color: #5eead4; }
-.lm-pill--village.is-active, body[data-phase='night'] .lm-pill--village.is-active { background: #0d8279; color: #fff; }
-
-.hud-controls {
-  position: relative;
-  display: flex;
-  align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  transition: opacity 0.25s;
 }
 
 .tm-trigger {
@@ -721,15 +641,12 @@ body[data-phase='night'] .lm-pill--village { color: #5eead4; }
 @media (max-width: 1080px) {
   .hud-nav, .hud-actions { display: none; }
   .hud-toggle { display: inline-flex; }
-  .hud-hint { display: none; }
 }
 
 @media (max-width: 640px) {
-  .spawn-float-badge { display: none; }
   .hero-floating { left: 16px; right: 16px; top: 72px; max-width: none; }
-  .hero-hud-bottom { left: 10px; right: 10px; bottom: 10px; flex-direction: column; align-items: stretch; }
-  .hud-controls { justify-content: space-between; }
-  .tm-panel { left: 10px; right: 10px; bottom: 112px; width: auto; }
+  .hero-hud-bottom { right: 10px; bottom: 10px; }
+  .tm-panel { left: 10px; right: 10px; bottom: 60px; width: auto; }
   .landmark-drawer {
     top: auto;
     left: 10px;

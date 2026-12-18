@@ -1,10 +1,6 @@
-export type SettlementKind = 'city' | 'village';
-
 export interface LandmarkData {
   id: string;
   name: string;
-  shortLabel: string;
-  kind: SettlementKind;
   badge: string;
   coords: [number, number, number];
   cameraOffset: [number, number, number];
@@ -24,8 +20,6 @@ export const LANDMARKS: LandmarkData[] = [
   {
     id: 'spawn',
     name: '创见主城 · 出生点广场',
-    shortLabel: '主城广场',
-    kind: 'city',
     badge: '主城核心 · SPAWN',
     coords: [0, 3, 0],
     cameraOffset: [26, 20, 26],
@@ -41,8 +35,6 @@ export const LANDMARKS: LandmarkData[] = [
   {
     id: 'hall',
     name: '东侧 · 橡木公会主大厅',
-    shortLabel: '公会大厅',
-    kind: 'city',
     badge: '主城建筑 · HALL',
     coords: [21, 5, 0],
     cameraOffset: [-18, 13, 18],
@@ -57,8 +49,6 @@ export const LANDMARKS: LandmarkData[] = [
   {
     id: 'stump',
     name: '南侧 · 巨型树桩与铁斧奇观',
-    shortLabel: '树桩奇观',
-    kind: 'city',
     badge: '主城建筑 · LANDMARK',
     coords: [0, 6, 20],
     cameraOffset: [16, 13, -20],
@@ -73,8 +63,6 @@ export const LANDMARKS: LandmarkData[] = [
   {
     id: 'parkour',
     name: '西侧 · 螺旋跑酷与空岛瀑布',
-    shortLabel: '跑酷空岛',
-    kind: 'city',
     badge: '主城挑战 · PARKOUR',
     coords: [-17, 10, 2],
     cameraOffset: [18, 12, 18],
@@ -89,8 +77,6 @@ export const LANDMARKS: LandmarkData[] = [
   {
     id: 'pavilion',
     name: '北侧 · 海晶灯木凉亭',
-    shortLabel: '北翼凉亭',
-    kind: 'city',
     badge: '主城建筑 · PAVILION',
     coords: [0, 4, -20],
     cameraOffset: [15, 11, 17],
@@ -101,69 +87,5 @@ export const LANDMARKS: LandmarkData[] = [
     builders: 'CREATEFUL 建筑组',
     tags: ['挂机休闲', '海晶灯', '林荫木亭'],
     image: './images/2022-08-26_15.36.24.webp',
-  },
-  {
-    id: 'village-east',
-    name: '东郊 · 橡木钟楼村',
-    shortLabel: '橡木钟楼村',
-    kind: 'village',
-    badge: '平原聚落 · VILLAGE 01',
-    coords: [48, 3, 14],
-    cameraOffset: [-18, 14, 18],
-    hitbox: { center: [48, 4, 14], size: [18, 11, 18] },
-    summary: '新版平原村庄样式：圆石钟楼集市、尖顶橡木民居与干草堆广场。',
-    description:
-      '沿主城东侧草径延伸出的第一座外围平原聚落。保留了新版 MC 平原村庄经典的圆石基座、橡木骨架与聚会钟广场，后续将逐步替换为服内玩家聚落的实景风貌。',
-    builders: '平原聚落模板 · 诚邀玩家小镇入驻',
-    tags: ['平原村庄', '钟楼集市', '聚落预留位'],
-    image: './images/4.webp',
-  },
-  {
-    id: 'village-south',
-    name: '南郊 · 麦田风车村',
-    shortLabel: '麦田风车村',
-    kind: 'village',
-    badge: '平原聚落 · VILLAGE 02',
-    coords: [-14, 4, 50],
-    cameraOffset: [18, 15, -18],
-    hitbox: { center: [-14, 6, 50], size: [18, 14, 18] },
-    summary: '旋转木质风车、灌溉水渠、金黄麦田与囤满干草捆的农舍。',
-    description:
-      '位于主城南麓的田园聚落，风车叶片随微风缓缓转动，成片金黄麦田与水渠围绕在农舍旁，体现创见纯净生存「日出而作、共筑家园」的养老氛围。',
-    builders: '平原聚落模板 · 诚邀玩家小镇入驻',
-    tags: ['田园农庄', '动态风车', '纯净生存'],
-    image: './images/old2.webp',
-  },
-  {
-    id: 'village-west',
-    name: '西郊 · 铁匠工坊村',
-    shortLabel: '铁匠工坊村',
-    kind: 'village',
-    badge: '平原聚落 · VILLAGE 03',
-    coords: [-50, 4, -12],
-    cameraOffset: [18, 14, 18],
-    hitbox: { center: [-50, 4, -12], size: [18, 12, 18] },
-    summary: '圆石铁匠铺、熔岩锻造槽、冒烟烟囱与夜晚常明的灯笼街角。',
-    description:
-      '主城西侧的工匠聚落。熔岩槽在夜色中映出橘红火光，石砌烟囱不断飘起方块烟尘，象征着服务器里热爱红石机械与装备锻造的硬核玩家群落。',
-    builders: '平原聚落模板 · 诚邀玩家小镇入驻',
-    tags: ['铁匠工坊', '熔岩炉火', '红石工匠'],
-    image: './images/1.webp',
-  },
-  {
-    id: 'village-north',
-    name: '北郊 · 图书牧场村',
-    shortLabel: '图书牧场村',
-    kind: 'village',
-    badge: '平原聚落 · VILLAGE 04',
-    coords: [12, 4, -49],
-    cameraOffset: [-18, 14, 18],
-    hitbox: { center: [12, 4, -49], size: [18, 11, 18] },
-    summary: '图书管理员高顶屋、木栅栏牧场、繁花小径与社区图书馆。',
-    description:
-      '静谧在主城北缘的书香村落，门前木栅栏围出小型牧场，路灯沿草径一路亮起。这里也是连接新玩家攻略与服务器 Wiki 的灵感驿站。',
-    builders: '平原聚落模板 · 诚邀玩家小镇入驻',
-    tags: ['牧场书屋', '繁花小径', '社区驿站'],
-    image: './images/castle.webp',
   },
 ];

@@ -39,28 +39,7 @@ export const PALETTE = {
 export function buildMainCity(vb: VoxelBuilder): void {
   const HEX_R = 29;
 
-  // 1. 浮空地形盘（表面草方块 + 外缘清晰可见的泥土/石头/深板岩/基岩地质剖面）
-  for (let x = -66; x <= 66; x++) {
-    for (let z = -66; z <= 66; z++) {
-      const dist = Math.hypot(x, z);
-      const edgeNoise = Math.sin(x * 0.14) * 3.2 + Math.cos(z * 0.15) * 3.2;
-      if (dist > 61 + edgeNoise) continue;
-
-      vb.set(x, 0, z, PALETTE.grass, 'grass');
-
-      if (dist > 56 + edgeNoise) {
-        vb.set(x, -1, z, PALETTE.dirt, 'dirt');
-        vb.set(x, -2, z, PALETTE.stone, 'stone');
-        if (dist < 59 + edgeNoise) {
-          vb.set(x, -3, z, PALETTE.deepslate, 'stone');
-          if (((x + z) & 1) === 0) {
-            vb.set(x, -4, z, PALETTE.bedrock, 'cobble');
-          }
-        }
-      }
-    }
-  }
-
+  // 岛底由 hub-island 统一生成。
   // 2. 六边形城墙
   const hexVertices: [number, number][] = [];
   for (let i = 0; i < 6; i++) {
@@ -101,7 +80,7 @@ export function buildMainCity(vb: VoxelBuilder): void {
   }
 
   // 3. 四条橙色对角步道
-  for (let r = 10; r <= 26; r++) {
+  for (let r = 10; r <= 23; r++) {
     vb.set(r, 0, r, PALETTE.orangeStripe, 'solid');
     vb.set(-r, 0, r, PALETTE.orangeStripe, 'solid');
     vb.set(r, 0, -r, PALETTE.orangeStripe, 'solid');

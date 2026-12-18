@@ -3,8 +3,9 @@ import './styles/tokens.css';
 import './styles/main.css';
 import './styles/strata.css';
 import './styles/motion.css';
+import './styles/cluster.css';
 
-import { LANDMARKS, LandmarkData } from './data/settlements';
+import type { LandmarkData } from './data/settlements';
 import {
   ACHIEVEMENTS,
   FEATURES,
@@ -15,7 +16,8 @@ import {
   TIMELINE,
 } from './data/content';
 import { createVoxelWorld } from './scene/world';
-import { copyServerIp, initServerPulse } from './components/server-status';
+import { clusterHud } from './components/cluster-hud';
+import { copyServerIp } from './components/server-status';
 import { initAltitudeRuler, STRATA } from './components/altitude-ruler';
 import { initStrataMachines } from './components/strata-machines';
 import { initSkinCubes } from './components/skin-cube';
@@ -244,10 +246,8 @@ function initMobileMenu(): void {
 function initWorldHud(onDayChange?: () => void): void {
   const surface = document.getElementById('surface');
   const worldContainer = document.getElementById('voxel-world');
-  const spawnBadge = document.getElementById('spawn-float-badge');
   const tooltip = document.getElementById('world-tooltip');
   const drawer = document.getElementById('landmark-drawer');
-  const bar = document.getElementById('landmark-bar');
 
   if (!surface || !worldContainer) return;
 
@@ -257,8 +257,8 @@ function initWorldHud(onDayChange?: () => void): void {
   const drawerDesc = document.getElementById('drawer-desc')!;
   const drawerBuilders = document.getElementById('drawer-builders')!;
   const drawerTags = document.getElementById('drawer-tags')!;
-  const drawerClose = document.getElementById('drawer-close');
-  const drawerBody = drawer?.querySelector<HTMLElement>('.landmark-drawer__body');
+  const hud=clusterHud(surface);
+  const drawerBody = document.getElementById('landmark-body');
   let drawerChange: Animation | undefined;
 
   const openDrawer = (lm: LandmarkData | null) => {
@@ -276,6 +276,10 @@ function initWorldHud(onDayChange?: () => void): void {
         { duration: 260, easing: 'cubic-bezier(.2,.8,.25,1)' }
       );
     }
+    document.getElementById('server-recipes')!.hidden=true;
+    if(drawerBody) drawerBody.hidden=false;
+    drawer.setAttribute('aria-label','地标详情');
+    document.getElementById('drawer-close')!.textContent='回到全景 ✕';
     drawerBadge.textContent = lm.badge;
     drawerImg.src = lm.image;
     drawerImg.alt = lm.name;
@@ -285,15 +289,6 @@ function initWorldHud(onDayChange?: () => void): void {
     drawerTags.innerHTML = lm.tags.map((t) => `<span class="tag-chip">${t}</span>`).join('');
     setPanelOpen(drawer, true);
     document.body.classList.add('has-landmark-drawer');
-  };
-
-  const syncPills = (activeId: string | null) => {
-    bar?.querySelectorAll<HTMLButtonElement>('[data-lm-id]').forEach((btn) => {
-      const id = btn.dataset.lmId || '';
-      const active = id === (activeId ?? 'all');
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
   };
 
   const world = createVoxelWorld(worldContainer, {
@@ -318,40 +313,13 @@ function initWorldHud(onDayChange?: () => void): void {
       tooltip.style.top = `${ry}px`;
       setPanelOpen(tooltip, true);
     },
-    onSelectLandmark: (lm) => {
-      openDrawer(lm);
-      syncPills(lm?.id ?? null);
-    },
-    onSpawnBadgeProject: (x, y, visible) => {
-      if (!spawnBadge) return;
-      spawnBadge.style.left = `${x}px`;
-      spawnBadge.style.top = `${y}px`;
-      spawnBadge.dataset.hidden = visible ? 'false' : 'true';
-    },
+    onSelectLandmark: openDrawer,
+    onDestination: hud.onDestination,
+    onProject: hud.onProject,
+    onLayout: hud.layout,
   });
-
-  if (bar) {
-    const allBtn = document.createElement('button');
-    allBtn.type = 'button';
-    allBtn.className = 'lm-pill is-active';
-    allBtn.dataset.lmId = 'all';
-    allBtn.textContent = '全景';
-    allBtn.addEventListener('click', () => world.focusLandmark(null));
-    bar.appendChild(allBtn);
-
-    LANDMARKS.forEach((lm) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `lm-pill ${lm.kind === 'village' ? 'lm-pill--village' : ''}`;
-      btn.dataset.lmId = lm.id;
-      btn.textContent = lm.shortLabel;
-      btn.addEventListener('click', () => world.focusLandmark(lm.id));
-      bar.appendChild(btn);
-    });
-    syncPills(null);
-  }
-
-  drawerClose?.addEventListener('click', () => world.focusLandmark(null));
+  hud.bind(world);
+  document.getElementById('beacon-return-btn')?.addEventListener('click',()=>world.focusIsland('hub'));
   document.getElementById('zoom-in-btn')?.addEventListener('click', () => world.zoomBy(-8));
   document.getElementById('zoom-out-btn')?.addEventListener('click', () => world.zoomBy(8));
 
@@ -391,10 +359,8 @@ function bootstrap(): void {
   ], { eager: true, query: '?url', import: 'default' });
   if (Object.keys(pack).length) void machines?.applyPack(pack);
   initWorldHud(machines?.invalidate);
-  void initServerPulse();
 
   document.getElementById('hero-copy-ip')?.addEventListener('click', () => void copyServerIp());
-  document.getElementById('spawn-float-badge')?.addEventListener('click', () => void copyServerIp());
 
   document.getElementById('beacon-return-btn')?.addEventListener('click', () => {
     window.scrollTo({ top: 0 });

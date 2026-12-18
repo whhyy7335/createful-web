@@ -65,15 +65,11 @@
   </aside>
 
   <main>
-    <!-- ==================== Y=64 首屏 3D 主城与平原聚落沙盘 ==================== -->
-    <section class="surface-hero" id="surface" aria-label="Y=64 地表主城与聚落 3D 沙盘">
+    <!-- ==================== Y=64 首屏 主城与群岛星图 ==================== -->
+    <section class="surface-hero" id="surface" aria-label="Y=64 创见主城与群岛星图">
       <div class="surface-canvas" id="voxel-world"></div>
 
-      <!-- 3D 空间锚定：主城上方温和状态胶囊 -->
-      <button class="spawn-float-badge" id="spawn-float-badge" type="button" title="点击复制服务器地址">
-        <span class="pulse-dot" data-pulse-dot></span>
-        <span>mc.createful.cn · <span data-pulse-text>探测中…</span></span>
-      </button>
+      <div class="island-pins" id="island-pins" role="group" aria-label="浮岛与在线人数"></div>
 
       <!-- 3D 悬停路牌 -->
       <div class="world-tooltip" id="world-tooltip" hidden></div>
@@ -93,10 +89,7 @@
           <a class="ui-btn ui-btn--sm" href="https://v.wjx.cn/vm/eRJnSJ4.aspx" target="_blank" rel="noopener noreferrer">生存类玩法调研</a>
         </div>
 
-        <div class="hero-pulse-pill">
-          <span class="pulse-dot" data-pulse-dot></span>
-          <span data-pulse-text>正在探测服务器状态…</span>
-        </div>
+        <div class="hero-pulse-pill"><span class="pulse-dot" data-pulse-dot></span><span data-pulse-text>探测中…</span></div>
       </div>
 
       <!-- 红石时间机器弹出面板 -->
@@ -121,20 +114,28 @@
         </div>
       </div>
 
-      <!-- 底部温润沙盘控制条 -->
+      <nav class="cluster-map" aria-label="群岛星图">
+        <div class="cluster-wing" id="cluster-left" inert></div>
+        <button class="cluster-toggle" id="cluster-toggle" type="button" aria-controls="cluster-left cluster-right" aria-expanded="false">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6 12 12 20 5 M4 19 12 12 20 18" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M2 4h4v4H2zM18 3h4v4h-4zM2 17h4v4H2zM18 16h4v4h-4zM9 9h6v6H9z" fill="currentColor"/>
+          </svg>
+          <span>群岛星图</span>
+        </button>
+        <div class="cluster-wing" id="cluster-right" inert></div>
+      </nav>
+
+      <!-- 主城右下角控制区 -->
       <div class="hero-hud-bottom">
-        <div class="hud-hint">拖拽旋转 3D 主城 · 点击聚落巡游 · 向下滚动进入地下地层</div>
-        <div class="landmark-bar" id="landmark-bar" role="toolbar" aria-label="主城与外围村庄巡游栏"></div>
-        <div class="hud-controls">
-          <button class="tm-trigger" id="tm-toggle" type="button" aria-expanded="false" aria-controls="tm-panel">
-            <span class="tm-redstone-dot"></span>
-            <span class="mono" id="tm-toggle-time">--:--</span>
-            <span>时光机</span>
-          </button>
-          <div class="zoom-group">
-            <button class="zoom-btn" id="zoom-in-btn" type="button" aria-label="放大视角">＋</button>
-            <button class="zoom-btn" id="zoom-out-btn" type="button" aria-label="缩小视角">－</button>
-          </div>
+        <button class="tm-trigger" id="tm-toggle" type="button" aria-expanded="false" aria-controls="tm-panel">
+          <span class="tm-redstone-dot"></span>
+          <span class="mono" id="tm-toggle-time">--:--</span>
+          <span>时光机</span>
+        </button>
+        <div class="zoom-group">
+          <button class="zoom-btn" id="zoom-in-btn" type="button" aria-label="放大视角">＋</button>
+          <button class="zoom-btn" id="zoom-out-btn" type="button" aria-label="缩小视角">－</button>
         </div>
       </div>
     </section>
@@ -145,7 +146,8 @@
         <span class="landmark-drawer__badge mono" id="drawer-badge"></span>
         <button class="ui-btn ui-btn--soft ui-btn--sm" id="drawer-close" type="button">回到全景 ✕</button>
       </div>
-      <div class="landmark-drawer__body">
+      <div id="server-recipes" class="landmark-drawer__body" hidden></div>
+      <div class="landmark-drawer__body" id="landmark-body">
         <img class="landmark-drawer__img" id="drawer-img" src="" alt="">
         <h3 id="drawer-title"></h3>
         <p id="drawer-desc"></p>

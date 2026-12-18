@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { reducedMotion } from '../components/motion';
 import { LANDMARKS, LandmarkData } from '../data/settlements';
-import { VoxelBuilder } from './voxel-builder';
-import { buildMainCity } from './main-city';
-import { buildSurroundingVillages, AnimatedVillageParts } from './villages';
+import { buildIslands } from './islands';
+import { ISLANDS, islandIds, type Destination, type IslandId } from '../data/islands';
+import { createFlights, frameIsland } from './cluster-camera';
 
 export interface WorldController {
+  focusIsland: (id: Destination) => void;
+  highlightRoute: (id: IslandId | null) => void;
   focusLandmark: (id: string | null) => void;
   setTimeHour: (hour: number, fast?: boolean) => void;
   zoomBy: (delta: number) => void;
@@ -16,7 +18,9 @@ export interface WorldController {
 interface WorldCallbacks {
   onHoverLandmark: (landmark: LandmarkData | null, clientX: number, clientY: number) => void;
   onSelectLandmark: (landmark: LandmarkData | null) => void;
-  onSpawnBadgeProject: (x: number, y: number, visible: boolean) => void;
+  onProject: (id: IslandId, x: number, y: number, visible: boolean) => void;
+  onLayout: (width: number, height: number) => void;
+  onDestination: (id: Destination) => void;
 }
 
 const DEFAULT_CAM_POS = new THREE.Vector3(36, 29, 45);
@@ -57,10 +61,7 @@ function computeAtmosphere(hour: number) {
   return { h, alt, day, dusk, night };
 }
 
-export function createVoxelWorld(
-  container: HTMLElement,
-  callbacks: WorldCallbacks
-): WorldController {
+export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbacks): WorldController {
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
 
@@ -89,17 +90,17 @@ export function createVoxelWorld(
   controls.enablePan = false;
   controls.enableZoom = false;
   controls.minDistance = 16;
-  controls.maxDistance = 105;
+  controls.maxDistance = 450;
   controls.minPolarAngle = 0.24;
   controls.maxPolarAngle = Math.PI / 2 - 0.08;
-  let rotatePanorama = true;
+  let rotatePanorama = false;
   const syncMotion = () => {
     controls.autoRotate = rotatePanorama && !reducedMotion.matches;
     controls.enableDamping = !reducedMotion.matches;
   };
   syncMotion();
   reducedMotion.addEventListener('change', syncMotion);
-  controls.autoRotateSpeed = 0.22;
+  controls.autoRotateSpeed = 0.12;
 
   // 渐变天空穹顶
   const skyTop = new THREE.Color(0x529ee0);
@@ -109,7 +110,7 @@ export function createVoxelWorld(
     uHorizonColor: { value: skyHorizon },
   };
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(240, 24, 16),
+    new THREE.SphereGeometry(720, 24, 16),
     new THREE.ShaderMaterial({
       uniforms: skyUniforms,
       side: THREE.BackSide,
@@ -118,7 +119,7 @@ export function createVoxelWorld(
         varying vec3 vWorldPos;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
+          vWorldPos = position;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
@@ -128,8 +129,11 @@ export function createVoxelWorld(
         varying vec3 vWorldPos;
         void main() {
           float h = normalize(vWorldPos).y;
-          float t = pow(clamp(h * 1.35 + 0.08, 0.0, 1.0), 0.72);
-          gl_FragColor = vec4(mix(uHorizonColor, uTopColor, t), 1.0);
+
+          float fade = smoothstep(0., 1., abs(h) * 1.05);
+          vec3 sky = mix(uHorizonColor,uTopColor,fade);
+          gl_FragColor = vec4(sky,1.);
+          #include <colorspace_fragment>
         }
       `,
     })
@@ -138,7 +142,7 @@ export function createVoxelWorld(
   scene.fog = new THREE.FogExp2(skyHorizon.getHex(), 0.0034);
 
   // 环境光 + 主太阳/月光平行光
-  const hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0x566147, 1.05);
+  const hemiLight = new THREE.HemisphereLight(0xe6f4ff, 0xb0a48e, 1.05);
   scene.add(hemiLight);
 
   const mainLight = new THREE.DirectionalLight(0xfff5dc, 1.6);
@@ -153,7 +157,7 @@ export function createVoxelWorld(
   mainLight.shadow.camera.top = shadowHalf;
   mainLight.shadow.camera.bottom = -shadowHalf;
   mainLight.shadow.bias = -0.0004;
-  scene.add(mainLight);
+  scene.add(mainLight, mainLight.target);
 
   // 可见的 MC 方形太阳与月亮
   const sunMesh = new THREE.Mesh(
@@ -170,6 +174,7 @@ export function createVoxelWorld(
   );
   sunHalo.scale.set(28, 28, 1);
   sunMesh.add(sunHalo);
+  sunMesh.scale.setScalar(2.6);
   scene.add(sunMesh);
 
   const moonMesh = new THREE.Mesh(
@@ -186,21 +191,12 @@ export function createVoxelWorld(
   );
   moonHalo.scale.set(22, 22, 1);
   moonMesh.add(moonHalo);
+  moonMesh.scale.setScalar(2.6);
   scene.add(moonMesh);
 
-  // 搭建体素世界
-  const vb = new VoxelBuilder();
-  buildMainCity(vb);
-  const villageAnim: AnimatedVillageParts = buildSurroundingVillages(vb);
-  const compiled = vb.compile();
-  scene.add(compiled.group);
-  scene.add(villageAnim.windmillBlades);
-  for (const puff of villageAnim.smokePuffs) scene.add(puff.mesh);
-
-  // 10 处真实夜色暖光 / 海晶灯点光源 + 晕染光晕精灵
+  const islands = buildIslands(scene, createGlowTexture('white', 'rgba(255,255,255,.32)'));
   const warmGlowTex = createGlowTexture('rgba(255,195,105,0.75)', 'rgba(255,135,45,0.22)');
   const cyanGlowTex = createGlowTexture('rgba(165,255,245,0.75)', 'rgba(70,220,210,0.22)');
-  const lavaGlowTex = createGlowTexture('rgba(255,120,45,0.85)', 'rgba(240,65,15,0.28)');
 
   const nightLightDefs: {
     pos: [number, number, number];
@@ -215,12 +211,15 @@ export function createVoxelWorld(
     { pos: [0, 26, 0], color: 0x9df7eb, maxIntensity: 28, distance: 26, sprite: cyanGlowTex, spriteScale: 12 },
     { pos: [16, 4.5, 0], color: 0xffa64d, maxIntensity: 36, distance: 32, sprite: warmGlowTex, spriteScale: 8 },
     { pos: [0, 5.5, 16], color: 0xffa64d, maxIntensity: 36, distance: 32, sprite: warmGlowTex, spriteScale: 8 },
-    { pos: [0, 3.5, -20], color: 0x8ef2e5, maxIntensity: 26, distance: 28, sprite: cyanGlowTex, spriteScale: 7 },
+    {
+      pos: [0, 3.5, -20],
+      color: 0x8ef2e5,
+      maxIntensity: 26,
+      distance: 28,
+      sprite: cyanGlowTex,
+      spriteScale: 7,
+    },
     { pos: [-18, 5, 4], color: 0x70d6ff, maxIntensity: 22, distance: 24 },
-    { pos: [48, 4, 13], color: 0xffa447, maxIntensity: 34, distance: 32, sprite: warmGlowTex, spriteScale: 8 },
-    { pos: [-12, 5, 49], color: 0xffa447, maxIntensity: 34, distance: 32, sprite: warmGlowTex, spriteScale: 8 },
-    { pos: [-46, 2.5, -14], color: 0xff6e2b, maxIntensity: 42, distance: 34, sprite: lavaGlowTex, spriteScale: 9, flicker: true },
-    { pos: [12, 4, -49], color: 0xffa447, maxIntensity: 32, distance: 32, sprite: warmGlowTex, spriteScale: 8 },
   ];
 
   const nightLights: {
@@ -259,7 +258,7 @@ export function createVoxelWorld(
   const ffBase: [number, number, number][] = [];
   for (let i = 0; i < fireflyCount; i++) {
     const ang = Math.random() * Math.PI * 2;
-    const rad = 10 + Math.random() * 44;
+    const rad = 10 + Math.random() * 22;
     const bx = Math.cos(ang) * rad;
     const by = 1.8 + Math.random() * 6;
     const bz = Math.sin(ang) * rad;
@@ -281,17 +280,6 @@ export function createVoxelWorld(
   const fireflies = new THREE.Points(ffGeo, ffMat);
   scene.add(fireflies);
 
-  // 中央信标光柱
-  const beaconMat = new THREE.MeshBasicMaterial({
-    color: 0xdffcf8,
-    transparent: true,
-    opacity: 0.35,
-    depthWrite: false,
-  });
-  const beaconBeam = new THREE.Mesh(new THREE.BoxGeometry(0.42, 68, 0.42), beaconMat);
-  beaconBeam.position.set(0, 35, 0);
-  scene.add(beaconBeam);
-
   // 云朵
   const cloudGroup = new THREE.Group();
   const cloudMat = new THREE.MeshStandardMaterial({
@@ -303,27 +291,66 @@ export function createVoxelWorld(
   for (let i = 0; i < 10; i++) {
     const cloud = new THREE.Mesh(new THREE.BoxGeometry(9 + (i % 3) * 4, 1.1, 5 + (i % 2) * 3), cloudMat);
     const angle = (i / 10) * Math.PI * 2;
-    const rad = 36 + (i % 3) * 14;
+    const rad = 155 + (i % 3) * 30;
     cloud.position.set(Math.cos(angle) * rad, 38 + (i % 3) * 3, Math.sin(angle) * rad);
     cloud.userData = { speed: 0.3 + (i % 3) * 0.14, offset: i * 1.7 };
     cloudGroup.add(cloud);
   }
   scene.add(cloudGroup);
 
+  // 在岛下铺两层有视差的远云，保留五座岛之间的空隙。
+  const banks = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(),
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    24 * 5
+  );
+  const bank = new THREE.Object3D();
+  for (let i = 0; i < 24; i++) {
+    const a = i * 2.4;
+    const r = 100 + ((i * 37) % 205);
+    for (let j = 0; j < 5; j++) {
+      bank.position.set(
+        Math.cos(a) * r + 13 * j - 26,
+        -64 - 29 * (i % 4) + (j % 2),
+        Math.sin(a) * r + Math.sin(i + j) * 7
+      );
+      bank.scale.set(16 + 4 * ((i + j) % 4), 1.6 + (j % 3), 9 + ((j * 7 + i) % 13));
+      bank.updateMatrix();
+      banks.setMatrixAt(i * 5 + j, bank.matrix);
+    }
+  }
+  banks.renderOrder = -2;
+  scene.add(banks);
+
   // 星空
-  const starCount = 320;
+  const starCount = 1950;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     const theta = Math.random() * Math.PI * 2;
-    const phi = Math.random() * Math.PI * 0.44;
-    const r = 160;
+    const phi = Math.acos(2 * Math.random() - 1);
+    const r = 460;
     starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-    starPos[i * 3 + 1] = r * Math.cos(phi) + 8;
+    starPos[i * 3 + 1] = r * Math.cos(phi);
     starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.2, transparent: true, opacity: 0 });
+  const starMat = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 1.55,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0,
+    fog: false,
+    depthWrite: false,
+    toneMapped: false,
+  });
   const stars = new THREE.Points(starGeo, starMat);
   scene.add(stars);
 
@@ -373,19 +400,19 @@ export function createVoxelWorld(
 
   const dayTop = new THREE.Color(0x529ee0);
   const duskTop = new THREE.Color(0x414e78);
-  const nightTop = new THREE.Color(0x0d162c);
+  const nightTop = new THREE.Color(0x0b1536);
 
-  const dayHor = new THREE.Color(0xf5ebd6);
+  const dayHor = new THREE.Color(0xc9e4f6);
   const duskHor = new THREE.Color(0xee9664);
-  const nightHor = new THREE.Color(0x22345a);
+  const nightHor = new THREE.Color(0x344c77);
 
   const dayHemiSky = new THREE.Color(0xe6f4ff);
   const duskHemiSky = new THREE.Color(0xffb88c);
-  const nightHemiSky = new THREE.Color(0x6385c7);
+  const nightHemiSky = new THREE.Color(0xb1c9fe);
 
   const dayHemiGnd = new THREE.Color(0x566147);
-  const duskHemiGnd = new THREE.Color(0x3a2e3c);
-  const nightHemiGnd = new THREE.Color(0x283552);
+  const duskHemiGnd = new THREE.Color(0x9f8795);
+  const nightHemiGnd = new THREE.Color(0x8a91bc);
 
   const daySunCol = new THREE.Color(0xfff5dc);
   const duskSunCol = new THREE.Color(0xff9452);
@@ -408,11 +435,7 @@ export function createVoxelWorld(
     wb: number,
     wc: number
   ): void {
-    out.setRGB(
-      a.r * wa + b.r * wb + c.r * wc,
-      a.g * wa + b.g * wb + c.g * wc,
-      a.b * wa + b.b * wb + c.b * wc
-    );
+    out.setRGB(a.r * wa + b.r * wb + c.r * wc, a.g * wa + b.g * wb + c.g * wc, a.b * wa + b.b * wb + c.b * wc);
   }
 
   function setTimeHour(hour: number, fast = false): void {
@@ -430,7 +453,9 @@ export function createVoxelWorld(
     blend3(skyHorizon, dayHor, duskHor, nightHor, day, dusk, night);
 
     (scene.fog as THREE.FogExp2).color.copy(skyHorizon);
-    (scene.fog as THREE.FogExp2).density = 0.0033 * day + 0.0044 * dusk + 0.0042 * night;
+    (scene.fog as THREE.FogExp2).density =
+      (0.00195 * day + 0.0024 * dusk + 0.0021 * night) *
+      Math.min(1, 120 / camera.position.distanceTo(controls.target));
 
     // 夜晚保持清晰柔和月光与蓝色天光，避免主城黑成剪影
     blend3(cHemiSky, dayHemiSky, duskHemiSky, nightHemiSky, day, dusk, night);
@@ -438,7 +463,7 @@ export function createVoxelWorld(
 
     hemiLight.color.copy(cHemiSky);
     hemiLight.groundColor.copy(cHemiGnd);
-    hemiLight.intensity = 1.05 * day + 0.85 * dusk + 0.78 * night;
+    hemiLight.intensity = 1.55 * day + 1.48 * dusk + 1.28 * night;
 
     // 太阳和月亮沿着圆弧轨道东升西落
     const sunAngle = ((h - 6) / 12) * Math.PI;
@@ -446,39 +471,45 @@ export function createVoxelWorld(
     const sx = -Math.cos(sunAngle) * orbitR;
     const sy = Math.sin(sunAngle) * orbitR * 0.88;
     const sz = -46;
-    sunMesh.position.set(sx, sy, sz);
-    sunMesh.lookAt(0, 0, 0);
+    sunMesh.position.set(sx, sy, sz).multiplyScalar(3.6).add(camera.position);
+    sunMesh.lookAt(camera.position);
     sunMesh.visible = sy > -14;
 
     const moonAngle = (((h - 18 + 24) % 24) / 12) * Math.PI;
     const mx = -Math.cos(moonAngle) * orbitR;
     const my = Math.sin(moonAngle) * orbitR * 0.88;
     const mz = -46;
-    moonMesh.position.set(mx, my, mz);
-    moonMesh.lookAt(0, 0, 0);
+    moonMesh.position.set(mx, my, mz).multiplyScalar(3.6).add(camera.position);
+    moonMesh.lookAt(camera.position);
     moonMesh.visible = my > -14;
 
     // 主方向光跟着当前空中主导天体走（白天跟太阳，夜晚跟月亮）
     if (night > 0.45) {
       mainLight.position.set(mx * 0.65, Math.max(28, my * 0.7), 30);
-      cSunLight.setHex(0x9fc4ff);
-      mainLight.intensity = 0.92;
+      cSunLight.setHex(0xc4d9ff);
+      mainLight.intensity = 1.18;
     } else {
       mainLight.position.set(sx * 0.65, Math.max(24, sy * 0.72), 34);
       blend3(cSunLight, daySunCol, duskSunCol, daySunCol, day, dusk, night);
-      mainLight.intensity = 1.62 * day + 1.32 * dusk + 0.92 * night;
+      mainLight.intensity = 1.95 * day + 1.85 * dusk + 1.2 * night;
     }
+    mainLight.position.add(mainLight.target.position);
     mainLight.color.copy(cSunLight);
+    skyDome.position.copy(camera.position);
+    stars.position.copy(camera.position);
 
-    // 建筑灯笼、海晶灯与 10 处点光源随黄昏/深夜亮起
+    // 建筑灯笼、海晶灯与 点光源随黄昏/深夜亮起
     const nightGlowWeight = Math.min(1, night + dusk * 0.72);
-    compiled.lampMaterial.emissiveIntensity = 0.22 + nightGlowWeight * 2.1;
-    beaconMat.opacity = 0.32 + nightGlowWeight * 0.56;
-    starMat.opacity = Math.max(0, night * 0.95 + dusk * 0.25);
+    islands.materials.lamp.emissiveIntensity = 0.28 + nightGlowWeight * 1.3;
+    for (const mat of islands.beams) mat.opacity = 0.56 + nightGlowWeight * 0.3;
+    starMat.opacity = night * 0.72 + dusk * 0.26;
     ffMat.opacity = Math.max(0, night * 0.88);
 
     blend3(cCloud, dayCloudCol, duskCloudCol, nightCloudCol, day, dusk, night);
     cloudMat.color.copy(cCloud);
+    banks.material.color.copy(cCloud);
+    banks.material.opacity = 0.33 * day + 0.23 * dusk + 0.11 * night;
+    banks.position.x = 6 * Math.sin(nowSec * 0.035);
 
     for (const item of nightLights) {
       const flicker = item.flicker ? 0.86 + 0.14 * Math.sin(nowSec * 7.5 + item.phase) : 1;
@@ -489,60 +520,90 @@ export function createVoxelWorld(
     }
   }
 
-  let flyProgress = 1;
+  const flight = createFlights(camera, controls);
+  const shot = (id: Destination) => frameIsland(id, camera.aspect, container.clientWidth);
+  let destination: Destination = 'overview';
+  let selectedId: string | null = null;
   let targetDistance: number | null = null;
   const zoomDirection = new THREE.Vector3();
-  const flyFromPos = new THREE.Vector3();
-  const flyToPos = new THREE.Vector3();
-  const flyFromTarget = new THREE.Vector3();
-  const flyToTarget = new THREE.Vector3();
-  let selectedId: string | null = null;
+  let highlight: IslandId | null = null;
+  let hoverIsland: IslandId | null = null;
+  let shadowIsland: IslandId = 'hub';
+  let manual = false;
+  let welcome = !reducedMotion.matches;
+  let introAt = 0;
+
+  function focusIsland(id: Destination, intro = false): void {
+    welcome = false;
+    manual = false;
+    targetDistance = null;
+    rotatePanorama = false;
+    syncMotion();
+    const old = destination;
+    const cross = id !== 'overview' && old !== 'overview' && old !== id;
+    selectedId = null;
+    showGroundRing(null);
+    callbacks.onSelectLandmark(null);
+    clearHover();
+    destination = id;
+    callbacks.onDestination(id);
+    const frame = shot(id);
+    highlight = id === 'overview' || id === 'hub' ? (old === 'overview' ? null : old) : id;
+    const ms = intro ? 2200 : cross ? 1610 : id === 'overview' ? 970 : 1180;
+    flight.move(frame, reducedMotion.matches ? 0 : ms, cross ? shot('overview') : undefined);
+  }
 
   function focusLandmark(id: string | null): void {
+    welcome = false;
+    manual = false;
     targetDistance = null;
-    rotatePanorama = !id;
+    rotatePanorama = false;
     syncMotion();
     selectedId = id;
-    callbacks.onHoverLandmark(null, 0, 0);
-    if (!id) {
-      flyFromPos.copy(camera.position);
-      flyFromTarget.copy(controls.target);
-      flyToPos.copy(DEFAULT_CAM_POS);
-      flyToTarget.copy(DEFAULT_TARGET);
-      flyProgress = 0;
-      showGroundRing(null);
-      callbacks.onSelectLandmark(null);
-      return;
-    }
-
-    const lm = LANDMARKS.find((item) => item.id === id);
-    if (!lm) return;
-    flyFromPos.copy(camera.position);
-    flyFromTarget.copy(controls.target);
-    flyToTarget.set(...lm.coords);
-    flyToPos.set(
-      lm.coords[0] + lm.cameraOffset[0],
-      lm.coords[1] + lm.cameraOffset[1],
-      lm.coords[2] + lm.cameraOffset[2]
-    );
-    flyProgress = 0;
+    clearHover();
+    const lm = LANDMARKS.find((item) => item.id === id) ?? null;
     showGroundRing(lm);
     callbacks.onSelectLandmark(lm);
+    const look = lm ? new THREE.Vector3(...lm.coords) : null;
+    const frame =
+      lm && look
+        ? { look, eye: look.clone().add(new THREE.Vector3(...lm.cameraOffset)), fov: 41 }
+        : shot('hub');
+    flight.move(frame, reducedMotion.matches ? 0 : 680);
   }
 
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  let downX = 0;
-  let downY = 0;
+  let downX = 0,
+    downY = 0;
   let hoveredId: string | null = null;
+  let lastPointer = -1;
+  const modelBounds = islands.models.map((model) => new THREE.Box3().setFromObject(model));
 
-  function updatePointer(e: PointerEvent): void {
+  function pick(e: PointerEvent) {
     const rect = renderer.domElement.getBoundingClientRect();
-    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((e.clientY - rect.top) / rect.height) * 2);
+    raycaster.setFromCamera(pointer, camera);
+    // 先排除未命中的包围盒，再以可见体素面为准，避免点到前景岛背后的建筑。
+    const candidates = islands.models.filter((_, index) => raycaster.ray.intersectsBox(modelBounds[index]));
+    const surfaceHit = raycaster.intersectObjects(candidates, true)[0];
+    if (!surfaceHit) return null;
+    const id = surfaceHit.object.userData.island as IslandId;
+    if (id === 'hub' && destination === 'hub') {
+      const lmHit = raycaster.intersectObjects(hitboxes, false).find((hit) => {
+        const rayPoint = surfaceHit.point;
+        const lm = hit.object.userData.landmark as LandmarkData;
+        return lm.hitbox.center.every(
+          (n, i) => Math.abs(n - rayPoint.getComponent(i)) <= lm.hitbox.size[i] / 2 + 1
+        );
+      });
+      return lmHit ? (lmHit.object.userData.landmark as LandmarkData) : null;
+    }
+    return id === destination ? null : id;
   }
 
-  function clearHover(): void {
+  function clearHover() {
+    hoverIsland = null;
     if (hoveredId) {
       hoveredId = null;
       renderer.domElement.style.cursor = 'grab';
@@ -551,56 +612,103 @@ export function createVoxelWorld(
     callbacks.onHoverLandmark(null, 0, 0);
   }
 
-  function onPointerDown(e: PointerEvent): void {
-    downX = e.clientX;
-    downY = e.clientY;
-    // 拖动接管当前视角，未完成的巡游和缩放不再把镜头拉回。
+  function manualControl() {
+    welcome = false;
+    manual = true;
+    flight.cancel();
     rotatePanorama = false;
-    flyProgress = 1;
     targetDistance = null;
     controls.autoRotate = false;
     clearHover();
   }
 
-  function onPointerMove(e: PointerEvent): void {
-    if (e.pointerType !== 'mouse' || e.buttons) return;
-    updatePointer(e);
-    raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(hitboxes, false);
-    if (hits.length > 0) {
-      const lm = hits[0].object.userData.landmark as LandmarkData;
-      if (!selectedId && hoveredId !== lm.id) showGroundRing(lm);
-      hoveredId = lm.id;
-      renderer.domElement.style.cursor = 'pointer';
-      callbacks.onHoverLandmark(lm, e.clientX, e.clientY);
-    } else {
+  function onPointerDown(e: PointerEvent) {
+    lastPointer = e.isPrimary ? e.pointerId : -1;
+    downX = e.clientX;
+    downY = e.clientY;
+    clearHover();
+  }
+  function onPointerMove(e: PointerEvent) {
+    if (e.buttons) {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 4) {
+        lastPointer = -1;
+        if (!manual || targetDistance !== null) manualControl();
+      }
+      return;
+    }
+    if (e.pointerType !== 'mouse' || flight.active) return;
+    const hit = pick(e);
+    if (!hit) {
       clearHover();
+      return;
     }
+    const island = typeof hit === 'string';
+    hoverIsland = island ? hit : null;
+    if (!selectedId && hoveredId !== (island ? hit : hit.id)) showGroundRing(island ? null : hit);
+    hoveredId = island ? hit : hit.id;
+    renderer.domElement.style.cursor = 'pointer';
+    callbacks.onHoverLandmark(island ? null : hit, e.clientX, e.clientY);
   }
 
-  function onPointerUp(e: PointerEvent): void {
-    const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
-    if (moved > 6) return;
-    updatePointer(e);
-    raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(hitboxes, false);
-    if (hits.length > 0) {
-      const lm = hits[0].object.userData.landmark as LandmarkData;
-      focusLandmark(lm.id);
-    }
+  function onPointerUp(e: PointerEvent) {
+    if (e.button !== 0 || lastPointer !== e.pointerId || Math.hypot(e.clientX - downX, e.clientY - downY) > 6)
+      return;
+    lastPointer = -1;
+    const hit = pick(e);
+    if (typeof hit === 'string') focusIsland(hit);
+    else if (hit) focusLandmark(hit.id);
   }
 
-  function onWheel(e: WheelEvent): void {
+  function onWheel(e: WheelEvent) {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     zoomBy(e.deltaY > 0 ? 5 : -5);
   }
 
-  function zoomBy(delta: number): void {
-    flyProgress = 1;
+  function zoomBy(delta: number) {
     const distance = targetDistance ?? camera.position.distanceTo(controls.target);
-    targetDistance = THREE.MathUtils.clamp(distance + delta, controls.minDistance, controls.maxDistance);
+    manualControl();
+    targetDistance = THREE.MathUtils.clamp(
+      distance + delta * Math.max(1, distance / 92),
+      controls.minDistance,
+      controls.maxDistance
+    );
   }
+
+  const anchor = new THREE.Vector3();
+  function projectPins() {
+    camera.updateMatrixWorld();
+    const w = container.clientWidth,
+      h = container.clientHeight;
+    const map = destination === 'overview';
+    for (const id of islandIds) {
+      const item = ISLANDS[id];
+      anchor.fromArray(item.origin);
+      anchor.y += map ? item.height + 8 : id === destination ? item.height + 2 : item.height * 0.65;
+      anchor.project(camera);
+      const x = (anchor.x * 0.5 + 0.5) * w,
+        y = (0.5 - anchor.y * 0.5) * h;
+      const visible =
+        Math.abs(anchor.z) < 1 &&
+        !selectedId &&
+        (!flight.active || map) &&
+        (map || destination === id || y > 100);
+      callbacks.onProject(id, x, y, visible);
+    }
+    callbacks.onLayout(w, h);
+  }
+
+  const updateBounds = () => {
+    controls.maxDistance = Math.max(450, shot('overview').eye.length() * 1.18);
+    camera.far = controls.maxDistance + 1000;
+    camera.updateProjectionMatrix();
+  };
+  updateBounds();
+  flight.move(shot(welcome ? 'overview' : 'hub'), 0);
+  if (!welcome) destination = 'hub';
+  callbacks.onDestination(destination);
+  // 触屏竖滑交给页面，横向拖动仍交给相机。
+  renderer.domElement.style.touchAction = 'pan-y';
 
   renderer.domElement.style.cursor = 'grab';
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
@@ -615,6 +723,8 @@ export function createVoxelWorld(
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    updateBounds();
+    if (!selectedId && !manual) flight.move(shot(destination), 0);
   }
   window.addEventListener('resize', onResize);
 
@@ -628,8 +738,6 @@ export function createVoxelWorld(
   );
   observer.observe(container);
 
-  const spawnAnchor = new THREE.Vector3(0, 12.5, 0);
-  const projVec = new THREE.Vector3();
   let rafId = 0;
   let lastTime = performance.now();
 
@@ -644,12 +752,26 @@ export function createVoxelWorld(
       let diff = targetHour - currentHour;
       if (diff > 12) diff -= 24;
       if (diff < -12) diff += 24;
-      currentHour = ((currentHour + diff * Math.min(1, dt * 4.5)) % 24 + 24) % 24;
+      currentHour = (((currentHour + diff * Math.min(1, dt * 4.5)) % 24) + 24) % 24;
     } else {
       currentHour = targetHour;
     }
 
     const nowSec = reduce ? 0 : now * 0.001;
+    if (!introAt) introAt = performance.now();
+    if (welcome && (reduce || now - introAt > 1450)) focusIsland('hub', true);
+    const flying = flight.active;
+    const progress = flight.step(now, reduce);
+    if (flying && !flight.active && !manual) {
+      rotatePanorama = destination !== 'overview' && !selectedId;
+      syncMotion();
+    }
+    if (!manual && progress >= 0.42 && destination !== 'overview' && shadowIsland !== destination) {
+      shadowIsland = destination;
+      mainLight.target.position.fromArray(ISLANDS[shadowIsland].origin);
+      renderer.shadowMap.needsUpdate = true;
+    }
+    islands.update(hoverIsland ?? (flight.active ? highlight : null), nowSec, dt, reduce);
     applyHourAtmosphere(currentHour, nowSec);
     if (Math.abs(currentHour - shadowHour) > 1 / 240) {
       shadowHour = currentHour;
@@ -658,34 +780,20 @@ export function createVoxelWorld(
 
     if (groundRing.visible) {
       const t = reduce ? 1 : Math.min(1, Math.max(0, (now - ringStart) / 360));
-      const radius = ringRadius * (1 + .22 * (t - 1) ** 2 * (2.5 * t - 1));
+      const radius = ringRadius * (1 + 0.22 * (t - 1) ** 2 * (2.5 * t - 1));
       groundRing.scale.set(radius, radius, 1);
-      ringMat.opacity = reduce ? .55 : (.45 + .25 * Math.sin(now * .004)) * Math.min(1, t * 3);
-    }
-
-    if (flyProgress < 1) {
-      flyProgress = reduce ? 1 : Math.min(1, flyProgress + dt * 1.5);
-      const ease = THREE.MathUtils.smootherstep(flyProgress, 0, 1);
-      camera.position.lerpVectors(flyFromPos, flyToPos, ease);
-      controls.target.lerpVectors(flyFromTarget, flyToTarget, ease);
+      ringMat.opacity = reduce ? 0.55 : (0.45 + 0.25 * Math.sin(now * 0.004)) * Math.min(1, t * 3);
     }
 
     if (targetDistance !== null) {
       zoomDirection.subVectors(camera.position, controls.target);
       const distance = zoomDirection.length();
-      const finish = reduce || Math.abs(targetDistance - distance) < .015;
+      const finish = reduce || Math.abs(targetDistance - distance) < 0.015;
       const next = finish ? targetDistance : THREE.MathUtils.damp(distance, targetDistance, 15, dt);
       camera.position.copy(controls.target).add(zoomDirection.setLength(next));
       if (finish) targetDistance = null;
     }
-    controls.update(dt);
-
-    if (!reduce) villageAnim.windmillBlades.rotation.z -= dt * 0.65;
-    for (const puff of villageAnim.smokePuffs) {
-      const t = (nowSec * puff.speed + puff.phase) % 5;
-      puff.mesh.position.y = puff.baseY + t;
-      puff.mesh.scale.setScalar(0.55 + t * 0.12);
-    }
+    if (!flight.active) controls.update(dt);
     for (const child of cloudGroup.children) {
       const { speed, offset } = child.userData as { speed: number; offset: number };
       if (!reduce) child.position.x += Math.sin(nowSec * 0.15 + offset) * speed * dt;
@@ -706,20 +814,17 @@ export function createVoxelWorld(
       posAttr.needsUpdate = true;
     }
 
-    projVec.copy(spawnAnchor).project(camera);
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    const sx = (projVec.x * 0.5 + 0.5) * w;
-    const sy = (-projVec.y * 0.5 + 0.5) * h;
-    const inFront = projVec.z < 1 && sx > 60 && sx < w - 60 && sy > 70 && sy < h - 90;
-    callbacks.onSpawnBadgeProject(sx, sy, inFront && !selectedId);
-
+    projectPins();
     renderer.render(scene, camera);
   }
   rafId = requestAnimationFrame(animate);
 
   return {
     focusLandmark,
+    focusIsland,
+    highlightRoute: (id) => {
+      hoverIsland = id;
+    },
     setTimeHour,
     zoomBy,
     destroy: () => {
@@ -733,6 +838,20 @@ export function createVoxelWorld(
       renderer.domElement.removeEventListener('pointerleave', clearHover);
       renderer.domElement.removeEventListener('wheel', onWheel);
       controls.dispose();
+      const disposed = new Set<THREE.Material>();
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Sprite) {
+          obj.geometry.dispose();
+          for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+            if (disposed.has(mat)) continue;
+            disposed.add(mat);
+            mat.map?.dispose();
+            mat.dispose();
+          }
+          if (obj instanceof THREE.InstancedMesh) obj.dispose();
+        }
+      });
+      mainLight.shadow.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },
