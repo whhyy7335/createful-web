@@ -64,7 +64,7 @@ export const SERVER_INFO = {
     feedback: 'https://www.wjx.cn/vm/PLDVU7J.aspx',
     bilibiliStory: 'https://www.bilibili.com/opus/1221973729683177488',
     bilibiliOld: 'https://www.bilibili.com/opus/699029279295406103',
-    legacy269: './26.9/',
+    legacy269: '../26.9/',
   },
 };
 
