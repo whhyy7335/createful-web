@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { LandmarkData } from '../data/settlements';
 import { ISLANDS, type Destination } from '../data/islands';
 
 export interface Shot {
@@ -21,14 +22,37 @@ export function frameIsland(id: Destination, aspect: number, width: number): Sho
   const island = ISLANDS[id];
   const isHub = id === 'hub';
   const r = island.radius;
-  const distance = r * Math.max(isHub ? 3.25 : 3.53, 2.94 / aspect);
-  const angle = { hub: 1.49, survival2: 0.46, oneblock: 0.71, minigames: 0.34, villager: 0.5 }[id];
-  const pitch = portrait ? 0.5 : isHub ? 0.335 : 0.417;
+  const tablet = isHub && portrait && width > 510;
+  const fitWidth = tablet ? 3.28 : isHub ? 2.83 : 2.94;
+  const distance = r * Math.max(isHub ? 3.16 : 3.53, fitWidth / aspect);
+  const angle = {
+    hub: portrait ? 0.32 : 0.62,
+    survival2: 0.46,
+    oneblock: 0.71,
+    minigames: 0.34,
+    villager: 0.5,
+  }[id];
+  const pitch = isHub ? (portrait ? 0.63 : 0.46) : portrait ? 0.5 : 0.417;
   const look = new THREE.Vector3(...island.origin);
-  look.y += isHub && width <= 640 ? distance * 0.107 : isHub ? 5.5 : 3.2;
-  if (isHub && width > 900) look.z += 12;
+  look.y += tablet ? distance * 0.128 : isHub && width <= 640 ? distance * 0.107 : isHub ? 11.3 : 3.2;
   const eye = new THREE.Vector3().setFromSphericalCoords(distance, Math.PI / 2 - pitch, angle).add(look);
   return { eye, look, fov: 41 };
+}
+
+// 保持正面的观赏角度，按抽屉之外的可见区域取景。
+export function frameLandmark(
+  landmark: LandmarkData,
+  width: number,
+  height: number,
+  insetX: number,
+  insetY: number
+): Shot {
+  const look = new THREE.Vector3(...landmark.coords);
+  const offset = new THREE.Vector3(...landmark.cameraOffset);
+  const [span, rise] = landmark.framing;
+  const viewHeight = height * Math.max(span / (width - insetX), rise / (height - insetY));
+  const fov = THREE.MathUtils.radToDeg(2 * Math.atan(viewHeight / (2 * offset.length())));
+  return { eye: look.clone().add(offset), look, fov };
 }
 
 function arc(start: THREE.Vector3, end: THREE.Vector3, rise: number) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ISLANDS, islandIds, type IslandId } from '../../data/islands';
 import { VoxelBuilder, createVoxelMaterials } from '../voxel-builder';
 import { buildHub } from './hub-island';
+import { buildSkyCourse } from './hub-sky';
 import { buildSurvival } from './survival2-island';
 import { buildMinigames } from './minigames-island';
 import { buildOneBlock } from './oneblock-island';
@@ -15,10 +16,67 @@ const builders = {
   villager: buildVillager,
 };
 
+// 两层方柱从广场靶心穿过玻璃穹顶。顶端逐渐消隐，避免在天空中留下硬切口。
+function buildHubBeacon(scene: THREE.Scene, glow: THREE.Texture) {
+  const group = new THREE.Group();
+  const height = ISLANDS.hub.height + 20;
+  const column = (width: number, color: number) => {
+    const box = new THREE.BoxGeometry(width, height, width, 1, 8, 1);
+    const pos = box.getAttribute('position');
+    const colors = [];
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i) + height / 2;
+      colors.push(1, 1, 1, 1 - THREE.MathUtils.smoothstep(y, height - 16, height));
+    }
+    box.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+    const material = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      vertexColors: true,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const beam = new THREE.Mesh(box, material);
+    beam.position.y = height / 2 + 0.5;
+    group.add(beam);
+    return material;
+  };
+  const core = column(0.31, 0xe1fffa);
+  const aura = column(0.88, 0x43ffe2);
+  const flare = new THREE.SpriteMaterial({
+    map: glow,
+    color: 0x69fff1,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+  for (const y of [1, ISLANDS.hub.height]) {
+    const spark = new THREE.Sprite(flare);
+    spark.scale.setScalar(y === 1 ? 6 : 8);
+    spark.position.y = y;
+    group.add(spark);
+  }
+  scene.add(group);
+  return (alpha: number, time: number) => {
+    group.visible = alpha > 0.01;
+    group.rotation.y = time * 0.34;
+    core.opacity = alpha * 0.96;
+    aura.opacity = alpha * (0.27 + 0.035 * Math.sin(time * 2));
+    flare.opacity = alpha * 0.62;
+  };
+}
+
 export function buildIslands(scene: THREE.Scene, glow: THREE.Texture) {
   const materials = createVoxelMaterials();
   const models: THREE.Group[] = [];
   const beams: THREE.MeshBasicMaterial[] = [];
+  const course = new VoxelBuilder();
+  buildSkyCourse(course);
+  const courseMaterial = materials.block.clone();
+  courseMaterial.transparent = true;
+  const courseMeshes = course.compile({ ...materials, block: courseMaterial }).children.slice();
+  const hubBeacon = buildHubBeacon(scene, glow);
   const paths: {
     id: IslandId;
     material: THREE.MeshBasicMaterial;
@@ -28,14 +86,22 @@ export function buildIslands(scene: THREE.Scene, glow: THREE.Texture) {
   const rocks = new VoxelBuilder();
   for (const id of islandIds) {
     const island = ISLANDS[id];
-    const v = new VoxelBuilder();
+    const v = new VoxelBuilder(id === 'hub' ? { grass: 0xc4d3bd, water: 0x98bfff } : undefined);
     builders[id](v, island);
     const model = v.compile(materials);
+    if (id === 'hub') {
+      for (const mesh of courseMeshes) {
+        mesh.userData.course = true;
+        mesh.castShadow = false;
+        model.add(mesh);
+      }
+    }
     model.name = id;
     model.position.fromArray(island.origin);
     model.children.forEach((m) => (m.userData.island = id));
     models.push(model);
     scene.add(model);
+    if (id === 'hub') continue;
     const color = new THREE.Color(island.color);
     const beamHeight = island.height + 12;
     const mat = new THREE.MeshBasicMaterial({
@@ -64,10 +130,9 @@ export function buildIslands(scene: THREE.Scene, glow: THREE.Texture) {
     tip.position.y += island.height + 1;
     tip.scale.setScalar(10);
     scene.add(tip);
-    if (id === 'hub') continue;
 
     const direction = model.position.clone().setY(0).normalize();
-    const from = direction.clone().multiplyScalar(35).setY(0.2);
+    const from = direction.clone().multiplyScalar(ISLANDS.hub.radius).setY(0.2);
     const to = model.position
       .clone()
       .addScaledVector(direction, -island.radius)
@@ -107,6 +172,11 @@ export function buildIslands(scene: THREE.Scene, glow: THREE.Texture) {
   scene.add(rocks.compile(materials));
   return {
     models,
+    hubBeacon,
+    showCourse(alpha: number) {
+      courseMaterial.opacity = alpha;
+      for (const mesh of courseMeshes) mesh.visible = alpha > (mesh.name === 'block' ? 0.01 : 0.5);
+    },
     materials,
     beams,
     update(active: IslandId | null, time: number, dt: number, reduce: boolean) {

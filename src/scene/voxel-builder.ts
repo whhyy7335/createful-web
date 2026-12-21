@@ -10,6 +10,8 @@ export type VoxelKind =
   | 'stoneBrick'
   | 'cobble'
   | 'log'
+  | 'cutLog'
+  | 'target'
   | 'plank'
   | 'leaves'
   | 'lamp'
@@ -61,6 +63,7 @@ function createAtlas() {
   tile(5, 'oak', true);
   tile(6, 'log', true);
   tile(7, 'deepslate', true);
+  tile(14, 'target');
   const dot = (id: number, x: number, y: number, col: string) => {
     ctx.fillStyle = col;
     ctx.fillRect((id % 4) * 32 + 8 + x, Math.floor(id / 4) * 32 + 8 + y, 1, 1);
@@ -75,10 +78,12 @@ function createAtlas() {
       dot(11, x, y, h < 24 ? '#74e2ed' : '#3598d4');
       dot(12, x, y, edge || x === y ? '#ffffff' : '#b8e3fc');
       dot(13, x, y, edge ? '#f0f0f0' : '#ffffff');
+      const ring = Math.min(x, y, 15 - x, 15 - y);
+      dot(15, x, y, ring < 2 ? '#755136' : ring % 2 ? '#b48550' : '#dca96c');
     }
   // 边缘扩展让缩小后的岛屿不会串色。
   ctx.imageSmoothingEnabled = false;
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 16; i++) {
     const x = (i % 4) * 32,
       y = Math.floor(i / 4) * 32;
     for (const off of [0, 24]) {
@@ -102,6 +107,8 @@ const tiles: Record<VoxelKind, number> = {
   cobble: 4,
   plank: 5,
   log: 6,
+  cutLog: 6,
+  target: 14,
   deepslate: 7,
   leaves: 9,
   lamp: 10,
@@ -133,6 +140,8 @@ export function createVoxelMaterials() {
 
 export class VoxelBuilder {
   private map = new Map<string, VoxelEntry>();
+
+  constructor(private readonly tint: { grass?: number; water?: number } = {}) {}
 
   set(x: number, y: number, z: number, color: number, kind: VoxelKind = 'solid', sx = 1, sy = 1, sz = 1): void {
     const rx = Math.round(x * 2) / 2;
@@ -214,7 +223,13 @@ export class VoxelBuilder {
     for (const b of this.map.values()) {
       const { x, y, z, kind, sx, sy, sz } = b;
       const target = batches[kind === 'glass' || kind === 'water' || kind === 'lamp' ? kind : 'block'];
-      color.setHex(kind === 'grass' || kind === 'dirt' || kind === 'water' ? 0xffffff : b.color);
+      color.setHex(
+        kind === 'grass' || kind === 'water'
+          ? (this.tint[kind] ?? 0xffffff)
+          : kind === 'dirt'
+            ? 0xffffff
+            : b.color
+      );
       const whole = sx === 1 && sy === 1 && sz === 1;
       for (let side = 0; side < 6; side++) {
         const start = side * 4;
@@ -227,6 +242,8 @@ export class VoxelBuilder {
             continue;
         }
         const id = kind === 'grass' && ny !== 0 ? (ny > 0 ? 8 : 1) : tiles[kind];
+        const cut = kind === 'cutLog' && ny !== 0;
+        const tileId = cut ? 15 : id;
         const base = target.pos.length / 3;
         const light =
           (ny < 0 ? 0.76 : nx !== 0 ? 0.92 : 1) *
@@ -235,10 +252,11 @@ export class VoxelBuilder {
           target.pos.push(x + sx * position.getX(i), y + sy * position.getY(i), z + sz * position.getZ(i));
           target.norm.push(nx, ny, nz);
           target.uv.push(
-            ((id % 4) * 32 + 8 + 16 * uv.getX(i)) / 128,
-            1 - (Math.floor(id / 4) * 32 + 8 + 16 * (1 - uv.getY(i))) / 128
+            ((tileId % 4) * 32 + 8 + 16 * uv.getX(i)) / 128,
+            1 - (Math.floor(tileId / 4) * 32 + 8 + 16 * (1 - uv.getY(i))) / 128
           );
-          target.colors.push(color.r * light, color.g * light, color.b * light);
+          if (cut) target.colors.push(light, light, light);
+          else target.colors.push(color.r * light, color.g * light, color.b * light);
         }
         for (let i = side * 6; i < side * 6 + 6; i++) target.indices.push(base + cube.index!.getX(i) - start);
       }

@@ -1,4 +1,15 @@
 /* Y=64 两翼从同一颗星图按钮展开，主岛始终在中间。 */
+/* 环绕时远岛偶尔经过标题，在文字后面柔化这小块背景。 */
+.surface-hero[data-view='hub'] .hero-floating::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -28px -40px 8px -42px;
+  pointer-events: none;
+  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--hud-surface) 44%, transparent);
+  mask-image: radial-gradient(ellipse 78% 50% at 22% 50%, black 45%, transparent);
+}
 .surface-hero:not([data-view='hub']) .hero-floating {
   opacity: 0;
   transform: translateY(-12px);
@@ -203,6 +214,9 @@ body[data-phase='day'] .hud-header:not(.is-scrolled) .hud-brand small {
 }
 #server-recipes article + article {
   margin-top: 24px;
+}
+.landmark-drawer__img[src*="lobby-dome"] {
+  object-position: center 22%;
 }
 .landmark-drawer__body[hidden] {
   display: none;

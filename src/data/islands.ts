@@ -3,11 +3,11 @@ export const ISLANDS = {
     name: '主城大厅',
     short: '主城',
     origin: [0, 0, 0],
-    radius: 35,
+    radius: 42,
     color: '#60eddf',
     hint: '创见主城 · 出生点广场',
     recipes: [],
-    height: 31,
+    height: 45,
   },
   survival2: {
     name: '插件生存2重构',

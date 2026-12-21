@@ -1,3 +1,4 @@
+import { hash3 } from '../components/pixel-textures';
 import { VoxelBuilder, adjustColor } from './voxel-builder';
 
 export const PALETTE = {
@@ -36,300 +37,188 @@ export const PALETTE = {
   flowerYellow: 0xf0cc3a,
 };
 
-export function buildMainCity(vb: VoxelBuilder): void {
-  const HEX_R = 29;
+const P = PALETTE;
+const sides = [-1, 1];
 
-  // 岛底由 hub-island 统一生成。
-  // 2. 六边形城墙
-  const hexVertices: [number, number][] = [];
-  for (let i = 0; i < 6; i++) {
-    const ang = (Math.PI / 3) * i + Math.PI / 6;
-    hexVertices.push([Math.round(Math.cos(ang) * HEX_R), Math.round(Math.sin(ang) * HEX_R)]);
+export function wildflower(v: VoxelBuilder, x: number, y: number, z: number, color: number) {
+  v.set(x, y, z, 0x538430, 'leaves', 0.18, 0.98, 0.18);
+  v.set(x, y + 0.5, z, color, 'solid', 0.48, 0.39, 0.48);
+}
+
+// 每道墙在对角线上留出口，分别接四条群岛航线。
+function walls(v: VoxelBuilder) {
+  for (let i = -25; i <= 25; i++) {
+    const d = Math.round(Math.sqrt(39 * 39 - i * i));
+    const pillar = i % 4 === 0;
+    // 树桩屋背后的砖基、染色玻璃与萤石压顶
+    v.set(i, 1, -d, 0xc57053, 'stoneBrick');
+    v.fillBox(i, 2, -d, i, 3, -d, pillar ? P.stoneBrick : 0xffb5b1, pillar ? 'stoneBrick' : 'glass');
+    v.set(i, 4, -d, pillar ? P.stoneBrick : 0xffc676, pillar ? 'stoneBrick' : 'lamp');
+    if (!pillar) v.set(i, 3.5, -d + 0.5, 0x986436, 'plank', 1, 0.24, 0.8);
+
+    // 公会侧树篱和木灯柱
+    v.fillBox(-d, 1, i, -d, 3, i, pillar ? P.darkOak : 0x548538, pillar ? 'log' : 'leaves');
+    if (pillar) {
+      v.set(-d, 4, i, P.seaLantern, 'lamp');
+      v.set(-d, 5, i, P.spruceRoof, 'plank', 2, 0.6, 2);
+      v.set(-d, 5.5, i, P.oakLog, 'plank', 1, 0.55, 1);
+    }
+
+    // 瀑布侧的白色石英边、蓝玻璃与海晶灯
+    v.set(d, 1, i, P.quartz);
+    v.fillBox(d, 2, i, d, 3, i, pillar ? P.quartz : 0x92d9ff, pillar ? 'solid' : 'glass');
+    v.set(d, 4, i, P.seaLantern, 'lamp');
+    v.set(d, 4.5, i, P.quartz, 'solid', 1.36, 0.52, 1);
+    v.set(d - 0.5, 1, i, P.quartz, 'solid', 0.85, 0.5, 1);
+
+    // 凉亭侧交替的红绿墙裙
+    const gap = Math.abs(i) < 4;
+    v.set(i, 1, d, P.stoneBrick, 'stoneBrick');
+    const panel = Math.floor((i + 2) / 4) % 2 === 0 ? 0xa54d3e : 0x819249;
+    v.fillBox(i, 2, d, i, 3, d, gap ? 0x9aa7b3 : panel, gap ? 'stoneBrick' : 'solid');
+    v.set(i, 3.5, d, P.seaLantern, 'lamp', 1, 0.48, 1.25);
+    v.set(i, 4, d, P.oakPlank, 'plank', 1, 0.56, 1.56);
   }
+}
 
-  for (let i = 0; i < 6; i++) {
-    const [x1, z1] = hexVertices[i];
-    const [x2, z2] = hexVertices[(i + 1) % 6];
-    const steps = Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1)) * 2;
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const wx = Math.round(x1 + (x2 - x1) * t);
-      const wz = Math.round(z1 + (z2 - z1) * t);
-      if (Math.abs(wx) <= 2 || Math.abs(wz) <= 2) continue;
+// 沿分区边缘种出错落的窄树冠，向水渠方向逐渐变矮。
+function grove(v: VoxelBuilder, x: number, z: number, height: number) {
+  v.fillBox(x, 1, z, x, height - 2, z, P.oakLog, 'log');
+  for (let y = 3; y <= height; y++) {
+    const radius = y === height ? 1.1 : y === 3 || y === height - 1 ? 1.8 : 2.25;
+    for (let i = -2; i <= 2; i++)
+      for (let j = -2; j <= 2; j++) {
+        const h = hash3(x + i, z + j, y);
+        if (Math.hypot(i, j) > radius + h * 0.59 || (y < height - 1 && !i && !j)) continue;
+        v.set(x + i, y, z + j, adjustColor(P.leafOak, Math.round(h * 28) - 24 + y), 'leaves');
+      }
+  }
+}
 
-      const isWest = wx < -12;
-      const isEast = wx > 16;
-
-      if (isWest) {
-        vb.set(wx, 1, wz, PALETTE.quartz, 'stoneBrick');
-        vb.set(wx, 2, wz, PALETTE.glass, 'glass');
-        vb.set(wx, 3, wz, s % 6 === 0 ? PALETTE.seaLantern : PALETTE.quartz, s % 6 === 0 ? 'lamp' : 'solid');
-      } else if (isEast) {
-        vb.set(wx, 1, wz, PALETTE.leafDark, 'leaves');
-        vb.set(wx, 2, wz, PALETTE.leafOak, 'leaves');
-        if (s % 7 === 0) {
-          vb.set(wx, 3, wz, PALETTE.oakLog, 'log');
-          vb.set(wx, 4, wz, PALETTE.lantern, 'lamp');
-        }
-      } else {
-        vb.set(wx, 1, wz, PALETTE.stoneBrick, 'stoneBrick');
-        vb.set(wx, 2, wz, PALETTE.oakPlank, 'plank');
-        vb.set(wx, 3, wz, s % 5 === 0 ? PALETTE.lantern : PALETTE.oakLog, s % 5 === 0 ? 'lamp' : 'log');
+export function buildCourtyard(v: VoxelBuilder) {
+  walls(v);
+  for (let x = -14; x <= 14; x++)
+    for (let z = -14; z <= 14; z++) {
+      const radius = Math.hypot(x, z);
+      const diamond = Math.abs(x) + Math.abs(z);
+      if (radius < 7.75) {
+        if (!x || !z) v.set(x, 0, z, P.stoneBrick, 'stoneBrick');
+        else if (x * z > 0) v.set(x, 0, z, 0xffe3a6, 'stone');
+        else v.set(x, 0, z, P.quartz);
+      } else if (radius < 8.45) {
+        v.set(x, 0, z, P.stoneBrick, 'stoneBrick');
+        if (Math.min(Math.abs(x), Math.abs(z)) > 1) v.set(x, 0.5, z, 0xa3a8b4, 'stoneBrick', 1, 0.66, 1);
+        else v.set(x, 0, z, z > 0 ? 0xd3723c : P.oakLog, 'plank');
+      }
+      if (diamond >= 12 && diamond <= 14 && radius >= 8.45) {
+        v.set(x, -1, z, 0x386eb5, 'stone');
+        v.set(x, 0, z, P.water, 'water');
       }
     }
+  v.fillBox(-1, 0, -1, 1, 0, 1, 0xb66554, 'stoneBrick');
+  v.set(0, 0, 0, 0xffffff, 'target');
+  for (const sign of sides) {
+    for (let w = -1; w <= 1; w++)
+      for (let i = 11; i <= 14; i++) {
+        v.set(sign * i, 0.5, w, P.oakPlank, 'plank', 1, 0.32, 1);
+        v.set(w, 0.5, sign * i, P.oakPlank, 'plank', 1, 0.32, 1);
+      }
+    for (const other of sides) {
+      v.set(sign * 4, 0, other * 6, P.seaLantern, 'lamp');
+      for (let i = 8; i <= 28; i++) v.set(i * sign, 0, i * other, P.orangeStripe);
+    }
+    for (let d = 12; d <= 24; d += 3) grove(v, -d - 1, sign * (d + 1), Math.round(d * 0.4) + 1);
+    for (let d = 10; d <= 22; d += 3) grove(v, sign * d, 23, d < 14 ? 6 : 8);
   }
-
-  // 3. 四条橙色对角步道
-  for (let r = 10; r <= 23; r++) {
-    vb.set(r, 0, r, PALETTE.orangeStripe, 'solid');
-    vb.set(-r, 0, r, PALETTE.orangeStripe, 'solid');
-    vb.set(r, 0, -r, PALETTE.orangeStripe, 'solid');
-    vb.set(-r, 0, -r, PALETTE.orangeStripe, 'solid');
+  for (const i of [-32, -28, -23, -18, -14, -9, -4, 4, 9, 14, 18, 23, 28, 32]) {
+    for (let k = -33; k <= 33; k += 2) {
+      const h = hash3(i, k, 606);
+      if (
+        h < 0.74 ||
+        Math.hypot(i, k) > 37 ||
+        Math.abs(i) + Math.abs(k) < 18 ||
+        (i < -15 && Math.abs(k) < 15) ||
+        (Math.abs(i) < 12 && Math.abs(k) > 14) ||
+        (i > 6 && i <= 21 && k < -10) ||
+        Math.abs(Math.abs(i) - Math.abs(k)) < 2
+      )
+        continue;
+      wildflower(v, i, 1, k, [0xffdc55, 0xf65248, 0xfffaf1][Math.floor(h * 31) % 3]);
+    }
   }
+}
 
-  // 4. 中央圆环出生点广场 + 护城水渠 + 4木桥
-  for (let x = -11; x <= 11; x++) {
+// 白桦草地与泉眼分开收底，上方用窄草脊连在一起。
+export function buildParkour(v: VoxelBuilder) {
+  for (let x = 22; x <= 32; x++)
     for (let z = -11; z <= 11; z++) {
-      const d = Math.hypot(x, z);
-      if (d <= 6.2) {
-        const isQuadA = (x >= 0 && z >= 0) || (x < 0 && z < 0);
-        const isCross = x === 0 || z === 0;
-        const col = isCross ? PALETTE.stoneBrick : isQuadA ? PALETTE.quartz : PALETTE.sandstone;
-        vb.set(x, 0, z, col, isCross ? 'stoneBrick' : 'solid');
-      } else if (d <= 7.4) {
-        vb.set(x, 1, z, PALETTE.stoneBrick, 'stoneBrick');
-      } else if (d <= 9.8) {
-        vb.set(x, 0, z, PALETTE.water, 'water');
+      const d = Math.min(Math.hypot((x - 27) * 1.1, z + 5), Math.hypot((x - 27) * 1.2, z - 5));
+      const h = hash3(x, z, 41);
+      if (d > 5 + h * 0.86) continue;
+      const depth = Math.floor(1 + (5.85 - d) * 0.88 + h);
+      v.set(x, 12, z, P.grass, 'grass');
+      for (let dy = 1; dy <= depth; dy++) {
+        if (dy === 1 || dy < depth * 0.7) v.set(x, 12 - dy, z, P.dirt, 'dirt');
+        else v.set(x, 12 - dy, z, P.stone, 'stone');
+      }
+      if (h > 0.945 && z < 2) wildflower(v, x, 13, z, h > 0.976 ? P.flowerRed : P.flowerYellow);
+      else if (h > 0.63 && z < 4) v.set(x, 13, z, 0x7bac47, 'leaves', 0.36, 0.99, 0.46);
+      if (h < 0.18 && d > 3.7 && z < 6 && x < 28) {
+        const end = 2 + Math.floor(hash3(z, x, 1) * 5);
+        for (let y = 11 - depth; y >= end; y--) {
+          v.set(x, y, z, 0x4d8736, 'leaves', 0.32 + (y % 2) * 0.25, 1, 0.33);
+          if ((z + y) % 2 === 0) v.set(x, y, z + 0.5, 0x579333, 'leaves', 0.16, 0.48, 0.67);
+        }
       }
     }
+  v.fillBox(26, 13, 2, 28, 13, 4, P.grass, 'grass');
+  v.set(27, 14, 4, P.grass, 'grass');
+  v.set(27, 13, 2, P.stone, 'stone');
+  v.tree(27, 13, -5, 6, P.birchLog, 0x568348, 3);
+  for (const y of [13, 14.5, 16, 17]) {
+    v.set(26.5, y, -5, 0x352f31, 'solid', 0.04, 0.19, 0.48);
+    v.set(27, y, -4.5, 0x352f31, 'solid', 0.55, 0.2, 0.04);
   }
+  for (let x = 20; x <= 26; x++)
+    for (let z = 5; z <= 11; z++) {
+      if (Math.hypot(x - 23, z - 8) > 2.55 + hash3(x, z, 12)) continue;
+      v.set(x, -1, z, 0x3a6e89, 'stone');
+      v.set(x, 0, z, P.water, 'water');
+    }
+  for (const z of [7, 8]) {
+    v.fillBox(24, 12, z, 27, 12, z, P.water, 'water');
+    v.fillBox(23, 1, z, 23, 12, z, P.water, 'water');
+    v.set(27, 13, z, P.stone, 'stone');
+    v.set(24, 1, z, P.water, 'water');
+  }
+  for (const x of [21, 22]) v.set(x, 0.5, x - 13, 0x508848, 'leaves', 0.83, 0.08, 0.84);
 
-  for (const [lx, lz] of [
-    [4, 4],
-    [-4, 4],
-    [4, -4],
-    [-4, -4],
+  // 从木桥旁沿浮岛外沿起跳。
+  const pink = 0xf086b9,
+    lime = 0x88d530,
+    yellow = 0xffc738,
+    blue = 0x35aeee,
+    purple = 0xa64dd7,
+    teal = 0x20a2ae;
+  const steps: [number, number, number, number, number?, number?][] = [
+    [15, 1, -3, pink],
+    [17, 2, -6, lime],
+    [20, 3, -8, yellow],
+    [23, 4, -10, blue],
+    [26, 5, -12, purple, 1, 2],
+    [29, 6, -13, purple],
+    [31, 7, -11, purple],
+    [32, 8, -8, teal],
+    [33, 9, -5, pink],
+    [33, 10, -2, lime],
+    [31, 11, 0, lime],
+  ];
+  for (const [x, y, z, color, w = 1, d = 1] of steps) v.set(x, y, z, color, 'solid', w, 1, d);
+  for (const [x, y, z] of [
+    [26, 5, -12],
+    [29, 6, -13],
+    [31, 7, -11],
   ]) {
-    vb.set(lx, 1, lz, PALETTE.seaLantern, 'lamp');
-  }
-
-  for (let i = 6; i <= 11; i++) {
-    for (let w = -1; w <= 1; w++) {
-      vb.set(i, 1, w, PALETTE.oakPlank, 'plank');
-      vb.set(-i, 1, w, PALETTE.oakPlank, 'plank');
-      vb.set(w, 1, i, PALETTE.oakPlank, 'plank');
-      vb.set(w, 1, -i, PALETTE.oakPlank, 'plank');
-    }
-  }
-
-  vb.fillBox(-1, 0, -1, 1, 0, 1, PALETTE.ironLight, 'solid');
-  vb.set(0, 1, 0, PALETTE.seaLantern, 'lamp');
-
-  // 5. 高空悬浮海晶灯球体
-  const orbY = 26;
-  const orbR = 4.2;
-  for (let dx = -4; dx <= 4; dx++) {
-    for (let dy = -3; dy <= 3; dy++) {
-      for (let dz = -4; dz <= 4; dz++) {
-        const d = Math.hypot(dx, dy * 1.15, dz);
-        if (d >= 2.9 && d <= orbR) {
-          const isCrossLantern = dx === 0 || dz === 0 || Math.abs(dx) === Math.abs(dz);
-          vb.set(
-            dx,
-            orbY + dy,
-            dz,
-            isCrossLantern && Math.abs(dy) <= 2 ? PALETTE.seaLantern : PALETTE.darkOak,
-            isCrossLantern && Math.abs(dy) <= 2 ? 'lamp' : 'plank'
-          );
-        }
-      }
-    }
-  }
-
-  // 6. 东侧：双层深色橡木公会主大厅
-  for (let x = 12; x <= 17; x++) {
-    for (let z = -1; z <= 1; z++) {
-      vb.set(x, 0, z, ((x + z) & 1) === 0 ? PALETTE.stoneBrick : PALETTE.cobble, ((x + z) & 1) === 0 ? 'stoneBrick' : 'cobble');
-    }
-  }
-  vb.set(14, 1, -2, PALETTE.flowerRed, 'solid');
-  vb.set(15, 1, 2, PALETTE.flowerRed, 'solid');
-  vb.set(13, 1, 2, PALETTE.flowerYellow, 'solid');
-  for (let x = 16; x <= 18; x++) {
-    for (let z = -1; z <= 1; z++) {
-      vb.set(x, 0, z, ((x + z) & 1) === 0 ? PALETTE.redCarpet : PALETTE.quartz, 'solid');
-    }
-  }
-  for (let x = 18; x <= 25; x++) {
-    for (let z = -6; z <= 6; z++) {
-      vb.set(x, 0, z, PALETTE.cobble, 'cobble');
-      const isPerimeter = x === 18 || x === 25 || z === -6 || z === 6;
-      const isBeam = (x === 18 || x === 25) && (z === -6 || z === 0 || z === 6);
-      if (isPerimeter) {
-        for (let y = 1; y <= 6; y++) {
-          if (x === 18 && Math.abs(z) <= 1 && y <= 3) continue;
-          const isWin = x === 18 && (Math.abs(z) === 3 || Math.abs(z) === 4) && (y === 2 || y === 5);
-          if (isWin) {
-            vb.set(x, y, z, PALETTE.lantern, 'lamp');
-          } else {
-            vb.set(x, y, z, isBeam ? PALETTE.darkOak : PALETTE.stoneBrick, isBeam ? 'log' : 'stoneBrick');
-          }
-        }
-      }
-    }
-  }
-  for (let step = 0; step <= 4; step++) {
-    const ry = 7 + step;
-    for (let z = -7; z <= 7; z++) {
-      const xStart = 17 + step;
-      const xEnd = 26 - step;
-      if (xStart <= xEnd) {
-        for (let x = xStart; x <= xEnd; x++) {
-          const isTruss = z === -7 || z === 0 || z === 7;
-          vb.set(x, ry, z, isTruss ? PALETTE.darkOak : PALETTE.spruceRoof, 'plank');
-        }
-      }
-    }
-  }
-  vb.tree(19, 1, -11, 5, PALETTE.oakLog, PALETTE.leafDark, 3);
-  vb.tree(19, 1, 11, 5, PALETTE.oakLog, PALETTE.leafDark, 3);
-
-  // 7. 南侧：巨型树桩屋 + 顶阁 + 樱花树 + 蘑菇 + 铁斧 + 铁剑
-  const sx0 = 0;
-  const sz0 = 20;
-  for (let dx = -5; dx <= 5; dx++) {
-    for (let dz = -5; dz <= 5; dz++) {
-      const d = Math.hypot(dx, dz);
-      if (d <= 5.4 && d >= 3.9) {
-        for (let y = 1; y <= 6; y++) {
-          if (dz < -3 && Math.abs(dx) <= 1 && y <= 2) continue;
-          if (dz < -3 && Math.abs(dx) <= 2 && (y === 4 || y === 5)) {
-            vb.set(sx0 + dx, y, sz0 + dz, PALETTE.lantern, 'lamp');
-          } else {
-            vb.set(sx0 + dx, y, sz0 + dz, PALETTE.oakLog, 'log');
-          }
-        }
-      } else if (d < 3.9) {
-        vb.set(sx0 + dx, 6, sz0 + dz, PALETTE.oakPlank, 'plank');
-      }
-    }
-  }
-  for (let dx = -3; dx <= 3; dx++) {
-    for (let dz = -3; dz <= 3; dz++) {
-      const isWall = Math.abs(dx) === 3 || Math.abs(dz) === 3;
-      if (isWall) {
-        for (let y = 7; y <= 9; y++) {
-          const win = dz === -3 && Math.abs(dx) <= 1 && y === 8;
-          vb.set(sx0 + dx, y, sz0 + dz, win ? PALETTE.lantern : PALETTE.oakPlank, win ? 'lamp' : 'plank');
-        }
-      }
-    }
-  }
-  for (let step = 0; step <= 3; step++) {
-    for (let dx = -4 + step; dx <= 4 - step; dx++) {
-      for (let dz = -4; dz <= 4; dz++) {
-        if (Math.abs(dx) === 4 - step || step === 3) {
-          vb.set(sx0 + dx, 10 + step, sz0 + dz, PALETTE.stoneBrick, 'stoneBrick');
-        }
-      }
-    }
-  }
-  vb.tree(6, 1, 20, 5, PALETTE.darkOak, PALETTE.cherryLeaf, 2);
-  for (let y = 1; y <= 5; y++) vb.set(-6, y, 20, PALETTE.mushroomWhite, 'solid');
-  for (let dx = -2; dx <= 2; dx++) {
-    for (let dz = -2; dz <= 2; dz++) {
-      if (Math.abs(dx) === 2 && Math.abs(dz) === 2) continue;
-      const isDot = (dx + dz) % 2 === 0;
-      vb.set(-6 + dx, 6, 20 + dz, isDot ? PALETTE.mushroomWhite : PALETTE.mushroomRed, 'solid');
-      if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) {
-        vb.set(-6 + dx, 7, 20 + dz, PALETTE.mushroomRed, 'solid');
-      }
-    }
-  }
-  for (let i = 0; i <= 7; i++) {
-    vb.set(-4 - i, 2 + i, 17, PALETTE.darkOak, 'log');
-  }
-  for (let ax = -11; ax <= -8; ax++) {
-    for (let ay = 6; ay <= 10; ay++) {
-      vb.set(ax, ay, 17, ax === -11 ? PALETTE.ironLight : PALETTE.ironDark, 'stoneBrick');
-    }
-  }
-  for (let i = 0; i <= 8; i++) {
-    const col = i < 2 ? PALETTE.darkOak : i === 2 ? PALETTE.ironDark : PALETTE.ironLight;
-    vb.set(-5 - i, 1, 13 + Math.round(i * 0.2), col, i < 2 ? 'plank' : 'stoneBrick');
-    if (i === 2) {
-      vb.set(-5 - i, 1, 12, PALETTE.ironDark, 'stoneBrick');
-      vb.set(-5 - i, 1, 14, PALETTE.ironDark, 'stoneBrick');
-    }
-  }
-
-  // 8. 北侧：海晶灯橡木凉亭
-  for (let dx = -4; dx <= 4; dx++) {
-    for (let dz = -3; dz <= 3; dz++) {
-      vb.set(dx, 1, -20 + dz, PALETTE.oakPlank, 'plank');
-    }
-  }
-  vb.set(-4, 1, -19, PALETTE.seaLantern, 'lamp');
-  vb.set(-4, 1, -21, PALETTE.seaLantern, 'lamp');
-  vb.set(4, 1, -19, PALETTE.seaLantern, 'lamp');
-  vb.set(4, 1, -21, PALETTE.seaLantern, 'lamp');
-  for (const [px, pz] of [
-    [-3, -18],
-    [3, -18],
-    [-3, -22],
-    [3, -22],
-  ]) {
-    for (let y = 2; y <= 4; y++) vb.set(px, y, pz, PALETTE.oakLog, 'log');
-  }
-  vb.fillBox(-4, 5, -23, 4, 5, -17, PALETTE.oakPlank, 'plank');
-  vb.fillBox(-3, 6, -22, 3, 6, -18, PALETTE.oakPlank, 'plank');
-  vb.tree(-4, 1, -25, 5, PALETTE.oakLog, PALETTE.leafOak, 2);
-  vb.tree(4, 1, -25, 5, PALETTE.oakLog, PALETTE.leafOak, 2);
-
-  // 9. 西侧：浮空瀑布双生岛 + 螺旋彩色跑酷方块
-  for (let dx = -2; dx <= 2; dx++) {
-    for (let dz = -2; dz <= 2; dz++) {
-      if (Math.hypot(dx, dz) <= 2.3) {
-        vb.set(-18 + dx, 0, 7 + dz, PALETTE.water, 'water');
-      }
-    }
-  }
-  for (let dx = -4; dx <= 4; dx++) {
-    for (let dz = -3; dz <= 3; dz++) {
-      if (Math.hypot(dx * 0.9, dz * 1.1) <= 3.8) {
-        vb.set(-18 + dx, 12, 2 + dz, PALETTE.grass, 'grass');
-        vb.set(-18 + dx, 11, 2 + dz, PALETTE.dirt, 'dirt');
-        if (Math.hypot(dx, dz) <= 2.0) {
-          vb.set(-18 + dx, 10, 2 + dz, PALETTE.stone, 'stone');
-        }
-      }
-    }
-  }
-  vb.tree(-19, 13, 1, 4, PALETTE.birchLog, PALETTE.leafOak, 2);
-  for (let y = 1; y <= 12; y++) {
-    vb.set(-18, y, 6, PALETTE.water, 'water');
-    if (y >= 4 && y <= 11 && y % 2 === 0) {
-      vb.set(-15, y, 2, PALETTE.leafOak, 'leaves');
-    }
-  }
-
-  const parkourColors = [0xe874b6, 0x65c93a, 0xf2c938, 0x33a6e0, 0x8b44c9, 0xd63636, 0xeb8428, 0x56c7b8];
-  const steps = 22;
-  for (let i = 0; i < steps; i++) {
-    const angle = 2.3 + i * 0.42;
-    const radius = 12 - i * 0.36;
-    const px = Math.round(Math.cos(angle) * radius);
-    const pz = Math.round(Math.sin(angle) * radius);
-    const py = 1 + i * 1.05;
-    vb.set(px, py, pz, parkourColors[i % parkourColors.length], 'solid', 1.5, 0.7, 1.5);
-  }
-
-  for (const [tx, tz] of [
-    [-20, -14],
-    [-21, 16],
-    [13, -18],
-    [15, 17],
-  ]) {
-    vb.tree(tx, 1, tz, 4, PALETTE.oakLog, adjustColor(PALETTE.leafOak, -8), 2);
+    for (const k of [-0.5, 0, 0.5]) v.set(x - 0.5, y + k, z, P.oakPlank, 'plank', 0.09, 0.14, 0.89);
   }
 }

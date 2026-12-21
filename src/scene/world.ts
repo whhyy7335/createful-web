@@ -4,7 +4,7 @@ import { reducedMotion } from '../components/motion';
 import { LANDMARKS, LandmarkData } from '../data/settlements';
 import { buildIslands } from './islands';
 import { ISLANDS, islandIds, type Destination, type IslandId } from '../data/islands';
-import { createFlights, frameIsland } from './cluster-camera';
+import { createFlights, frameIsland, frameLandmark } from './cluster-camera';
 import { bindClusterInput, constrainOrbit } from './cluster-input';
 
 export interface WorldController {
@@ -207,18 +207,25 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     flicker?: boolean;
   }[] = [
     { pos: [0, 4, 0], color: 0x9df7eb, maxIntensity: 24, distance: 28, sprite: cyanGlowTex, spriteScale: 9 },
-    { pos: [0, 26, 0], color: 0x9df7eb, maxIntensity: 28, distance: 26, sprite: cyanGlowTex, spriteScale: 12 },
-    { pos: [16, 4.5, 0], color: 0xffa64d, maxIntensity: 36, distance: 32, sprite: warmGlowTex, spriteScale: 8 },
-    { pos: [0, 5.5, 16], color: 0xffa64d, maxIntensity: 36, distance: 32, sprite: warmGlowTex, spriteScale: 8 },
+    { pos: [0, 12, -20], color: 0xffc984, maxIntensity: 18, distance: 24, sprite: warmGlowTex, spriteScale: 6 },
+    { pos: [-19, 5, 0], color: 0xffa64d, maxIntensity: 36, distance: 32, sprite: warmGlowTex, spriteScale: 8 },
     {
-      pos: [0, 3.5, -20],
+      pos: [0, 5.5, -14],
+      color: 0xffa64d,
+      maxIntensity: 36,
+      distance: 32,
+      sprite: warmGlowTex,
+      spriteScale: 8,
+    },
+    {
+      pos: [0, 3.5, 22],
       color: 0x8ef2e5,
       maxIntensity: 26,
       distance: 28,
       sprite: cyanGlowTex,
       spriteScale: 7,
     },
-    { pos: [-18, 5, 4], color: 0x70d6ff, maxIntensity: 22, distance: 24 },
+    { pos: [21, 6, 8], color: 0x70d6ff, maxIntensity: 22, distance: 24 },
   ];
 
   const nightLights: {
@@ -373,7 +380,7 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     opacity: 0.72,
     depthWrite: false,
   });
-  const groundRing = new THREE.Mesh(new THREE.RingGeometry(0.84, 1.0, 48), ringMat);
+  const groundRing = new THREE.Mesh(new THREE.RingGeometry(0.94, 1.0, 64), ringMat);
   groundRing.rotation.x = -Math.PI / 2;
   groundRing.position.y = 0.62;
   groundRing.visible = false;
@@ -382,7 +389,7 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
   let ringRadius = 0;
 
   function showGroundRing(lm: LandmarkData | null): void {
-    if (!lm) {
+    if (!lm || lm.id === 'dome') {
       groundRing.visible = false;
       return;
     }
@@ -552,6 +559,18 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     flight.move(frame, reducedMotion.matches ? 0 : ms, cross ? shot('overview') : undefined);
   }
 
+  const drawer = document.getElementById('landmark-drawer');
+  let insetX = 0,
+    insetY = 0,
+    drawerMix = 0,
+    hubMix = 0;
+  function landmarkShot(lm: LandmarkData) {
+    const bottom = window.matchMedia('(max-width: 640px)').matches;
+    insetX = bottom ? 0 : (drawer?.offsetWidth ?? 0) + 32;
+    insetY = bottom ? (drawer?.offsetHeight ?? 0) + 10 : 0;
+    return frameLandmark(lm, container.clientWidth, container.clientHeight, insetX, insetY);
+  }
+
   function focusLandmark(id: string | null): void {
     welcome = false;
     manual = false;
@@ -561,13 +580,9 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     selectedId = id;
     clearHover();
     const lm = LANDMARKS.find((item) => item.id === id) ?? null;
-    showGroundRing(lm);
+    showGroundRing(null);
     callbacks.onSelectLandmark(lm);
-    const look = lm ? new THREE.Vector3(...lm.coords) : null;
-    const frame =
-      lm && look
-        ? { look, eye: look.clone().add(new THREE.Vector3(...lm.cameraOffset)), fov: 41 }
-        : shot('hub');
+    const frame = lm ? landmarkShot(lm) : shot('hub');
     flight.move(frame, reducedMotion.matches ? 0 : 680);
   }
 
@@ -582,10 +597,11 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     raycaster.setFromCamera(pointer, camera);
     // 先排除未命中的包围盒，再以可见体素面为准，避免点到前景岛背后的建筑。
     const candidates = islands.models.filter((_, index) => raycaster.ray.intersectsBox(modelBounds[index]));
-    const surfaceHit = raycaster.intersectObjects(candidates, true)[0];
+    const surfaceHit = raycaster.intersectObjects(candidates, true).find((hit) => hit.object.visible);
     if (!surfaceHit) return null;
     const id = surfaceHit.object.userData.island as IslandId;
     if (id === 'hub' && destination === 'hub') {
+      if (surfaceHit.object.userData.course) return LANDMARKS.find((lm) => lm.id === 'parkour') ?? null;
       const lmHit = raycaster.intersectObjects(hitboxes, false).find((hit) => {
         const rayPoint = surfaceHit.point;
         const lm = hit.object.userData.landmark as LandmarkData;
@@ -663,10 +679,7 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
       anchor.project(camera);
       const x = (anchor.x * 0.5 + 0.5) * w,
         y = (0.5 - anchor.y * 0.5) * h;
-      const visible =
-        Math.abs(anchor.z) < 1 &&
-        !selectedId &&
-        (!flight.active || map);
+      const visible = Math.abs(anchor.z) < 1 && !selectedId && (!flight.active || map);
       callbacks.onProject(id, x, y, visible);
     }
     callbacks.onLayout(w, h, distant);
@@ -698,7 +711,9 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
     updateBounds();
-    if (!selectedId && !manual) flight.move(shot(destination), 0);
+    const lm = LANDMARKS.find((item) => item.id === selectedId);
+    if (lm) flight.move(landmarkShot(lm), 0);
+    else if (!manual) flight.move(shot(destination), 0);
   }
   window.addEventListener('resize', onResize);
 
@@ -791,6 +806,34 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
       posAttr.needsUpdate = true;
     }
 
+    // 焦点随详情卡片从右侧或底部平滑让位。
+    const targetMix = selectedId ? 1 : 0;
+    if (drawerMix !== targetMix) {
+      drawerMix = reduce ? targetMix : THREE.MathUtils.damp(drawerMix, targetMix, 10, dt);
+      if (Math.abs(drawerMix - targetMix) < 0.001) drawerMix = targetMix;
+    }
+    // 平移取景框给左栏留白，保持镜头对准广场，避免环绕时光束倾斜。
+    const w = container.clientWidth,
+      h = container.clientHeight;
+    const targetHub = destination === 'hub' && w > 900 ? 1 : 0;
+    hubMix = reduce ? targetHub : THREE.MathUtils.damp(hubMix, targetHub, 6, dt);
+    if (Math.abs(hubMix - targetHub) < 0.001) hubMix = targetHub;
+    const dx = (insetX * drawerMix) / 2 - Math.min(w * 0.11, h * 0.14) * hubMix * (1 - drawerMix);
+    const dy = (Math.max(0, insetY - 66) * drawerMix) / 2;
+    const view = camera.view;
+    if (!dx && !dy) {
+      if (view?.enabled) camera.clearViewOffset();
+    } else if (
+      !view?.enabled ||
+      view.offsetX !== dx ||
+      view.offsetY !== dy ||
+      view.width !== w ||
+      view.height !== h
+    ) {
+      camera.setViewOffset(w, h, dx, dy, w, h);
+    }
+    islands.hubBeacon(1 - drawerMix, nowSec);
+    islands.showCourse(selectedId === 'dome' || selectedId === 'parkour' ? 1 : 1 - drawerMix);
     projectPins();
     renderer.render(scene, camera);
   }

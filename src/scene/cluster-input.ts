@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { ISLANDS } from '../data/islands';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 const minTarget = new THREE.Vector3(-145, -8, -125);
-const maxTarget = new THREE.Vector3(145, 36, 125);
+const maxTarget = new THREE.Vector3(145, ISLANDS.hub.height, 125);
 const offset = new THREE.Vector3();
 
 // 平移越界时同步修正相机，避免焦点撞到边缘后画面继续倾斜。
