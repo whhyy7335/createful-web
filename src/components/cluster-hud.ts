@@ -120,6 +120,8 @@ export function clusterHud(surface: HTMLElement) {
     destination = id;
     surface.dataset.view = id;
     hero.inert = id !== 'hub';
+    const photos = surface.querySelector('.photo-world') !== null;
+    if (photos) mobileStatus.classList.add('is-fallback');
     if (id !== 'overview') setExpanded(id !== 'hub');
     for (const [key, button] of buttons) button.setAttribute('aria-pressed', String(key === id));
     for (const [key, button] of stops) button.setAttribute('aria-pressed', String(key === id));
@@ -127,6 +129,12 @@ export function clusterHud(surface: HTMLElement) {
     for (const key of islandIds) {
       const current = id === key;
       const el = labels[key].el;
+      // 实景模式没有相机投影，直接排列总览入口或当前岛的玩法按钮。
+      if (photos) {
+        const show = id === 'overview' || (current && id !== 'hub');
+        el.inert = !show;
+        el.classList.toggle('is-visible', show);
+      }
       el.classList.toggle('is-current', current);
       el.setAttribute(
         'aria-label',

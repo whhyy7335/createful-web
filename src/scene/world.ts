@@ -7,6 +7,7 @@ import { ISLANDS, islandIds, type Destination, type IslandId } from '../data/isl
 import { createFlights, frameIsland, frameLandmark } from './cluster-camera';
 import { bindClusterInput, constrainOrbit } from './cluster-input';
 import { buildWinterProps } from './islands/winter-props';
+import { createPhotoWorld } from './photo-world';
 import type { SnowIntensity } from '../components/settings';
 
 export interface WorldController {
@@ -19,7 +20,7 @@ export interface WorldController {
   destroy: () => void;
 }
 
-interface WorldCallbacks {
+export interface WorldCallbacks {
   onHoverLandmark: (landmark: LandmarkData | null, clientX: number, clientY: number) => void;
   onSelectLandmark: (landmark: LandmarkData | null) => void;
   onProject: (id: IslandId, x: number, y: number, visible: boolean) => void;
@@ -65,7 +66,31 @@ function computeAtmosphere(hour: number) {
   return { h, alt, day, dusk, night };
 }
 
+// 使用实际的渲染画布检测支持情况，避免为探测额外占用一个 WebGL 上下文。
+function createRenderer(): THREE.WebGLRenderer | null {
+  const canvas = document.createElement('canvas');
+  try {
+    const context = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })
+      ?? canvas.getContext('webgl2');
+    if (!context || context.isContextLost()) return null;
+    return new THREE.WebGLRenderer({ canvas, context });
+  } catch (error) {
+    console.warn('WebGL 初始化失败，切换到主城实景。', error);
+    return null;
+  }
+}
+
 export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbacks): WorldController {
+  const renderer = createRenderer();
+  if (!renderer) return createPhotoWorld(container, callbacks);
+  return buildVoxelWorld(container, callbacks, renderer);
+}
+
+function buildVoxelWorld(
+  container: HTMLElement,
+  callbacks: WorldCallbacks,
+  renderer: THREE.WebGLRenderer
+): WorldController {
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
 
@@ -73,10 +98,6 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
   const camera = new THREE.PerspectiveCamera(41, width / height, 0.5, 420);
   camera.position.copy(DEFAULT_CAM_POS);
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: 'high-performance',
-  });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(width, height);
   renderer.shadowMap.enabled = true;

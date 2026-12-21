@@ -1,4 +1,4 @@
-import { WorldController } from '../scene/world';
+type DayListener = (hour: number, manual: boolean, fast: boolean) => void;
 
 export interface DayController {
   setManualHour: (hour: number, fast?: boolean) => void;
@@ -6,7 +6,7 @@ export interface DayController {
   getHour: () => number;
   isManual: () => boolean;
   getPhaseLabel: (hour?: number) => string;
-  onChange: (cb: (hour: number, manual: boolean) => void) => void;
+  onChange: (cb: DayListener) => void;
 }
 
 const KEYS: [number, number, number][] = [
@@ -42,10 +42,10 @@ function getWeights(alt: number): [number, number] {
  * 依据本地时间或时间机器驱动整站动态深浅色 (--daylight: 0% 深夜 -> 100% 白昼)
  * 并同步推进 3D 沙盘的太阳/月亮轨迹、天空渐变与夜色暖光。
  */
-export function initDayCycle(world: WorldController): DayController {
+export function initDayCycle(): DayController {
   const root = document.documentElement;
   let manualHour: number | null = null;
-  const listeners: ((hour: number, manual: boolean) => void)[] = [];
+  const listeners: DayListener[] = [];
 
   const getHour = (): number => {
     if (manualHour !== null) return manualHour;
@@ -72,8 +72,7 @@ export function initDayCycle(world: WorldController): DayController {
     const phase = night > 0.45 ? 'night' : day < 0.35 ? 'dusk' : 'day';
     document.body.dataset.phase = phase;
 
-    world.setTimeHour(h, fast);
-    listeners.forEach((fn) => fn(h, manualHour !== null));
+    listeners.forEach((fn) => fn(h, manualHour !== null, fast));
   };
 
   apply(false);
@@ -100,7 +99,7 @@ export function initDayCycle(world: WorldController): DayController {
     getPhaseLabel,
     onChange: (cb) => {
       listeners.push(cb);
-      cb(getHour(), manualHour !== null);
+      cb(getHour(), manualHour !== null, false);
     },
   };
 }

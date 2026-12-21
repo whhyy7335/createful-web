@@ -245,7 +245,7 @@ function initMobileMenu(): void {
   window.matchMedia('(max-width: 1080px)').addEventListener('change', () => setOpen(false));
 }
 
-function initWorldHud(onDayChange?: () => void) {
+function initWorldHud() {
   const surface = document.getElementById('surface');
   const worldContainer = document.getElementById('voxel-world');
   const tooltip = document.getElementById('world-tooltip');
@@ -333,11 +333,6 @@ function initWorldHud(onDayChange?: () => void) {
     { passive: true }
   );
 
-  // 恢复动态时间驱动主题 + 红石时间机器
-  const dayCycle = initDayCycle(world);
-  if (onDayChange) dayCycle.onChange(onDayChange);
-  initTimeMachine(dayCycle);
-  initMcChat(dayCycle);
   return world;
 }
 
@@ -361,11 +356,14 @@ function bootstrap(): void {
     './assets/minecraft/textures/item/{lantern,brewing_stand,diamond,bread,potion}.png',
   ], { eager: true, query: '?url', import: 'default' });
   if (Object.keys(pack).length) void machines?.applyPack(pack);
-  const world = initWorldHud(machines?.invalidate);
+  // 页面控件独立启动，图形环境不可用时也能操作设置和时光机。
+  const dayCycle = initDayCycle();
+  if (machines) dayCycle.onChange(machines.invalidate);
+  initTimeMachine(dayCycle);
+  initMcChat(dayCycle);
   const winterSnow = initWinterSnow();
   const settings = initSettings();
   settings.onChange((state) => {
-    world?.setWinter(state.isWinter, state.effectiveSnow, state.isFestive);
     machines?.setWinter(state.isWinter, state.isFestive);
     winterSnow.update(state.isWinter, state.effectiveSnow);
   });
@@ -376,6 +374,12 @@ function bootstrap(): void {
     window.scrollTo({ top: 0 });
     showAdvancement('乘信标光柱返回地表！', '已回到 Y=64 主城出生点', '✨');
   });
+
+  const world = initWorldHud();
+  if (world) {
+    dayCycle.onChange((hour, _manual, fast) => world.setTimeHour(hour, fast));
+    settings.onChange((state) => world.setWinter(state.isWinter, state.effectiveSnow, state.isFestive));
+  }
 }
 
 bootstrap();
