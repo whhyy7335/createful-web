@@ -2,7 +2,7 @@ name: Deploy CREATEFUL Web to GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "winter"]
   workflow_dispatch:
 
 permissions:
@@ -18,25 +18,41 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout main branch
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+
+      - name: Checkout winter branch
+        uses: actions/checkout@v4
+        with:
+          ref: winter
+          path: winter-src
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "npm"
+          cache-dependency-path: |
+            main-src/package-lock.json
+            winter-src/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Build main site
+        working-directory: main-src
+        run: npm ci && npm run build
 
-      - name: Build site
-        run: npm run build
+      - name: Build winter site
+        working-directory: winter-src
+        run: npm ci && npm run build
 
-      - name: Preserve 26.9 archive
+      - name: Assemble site output
         run: |
-          mkdir -p dist/26.9
-          cp -r 26.9/index.html 26.9/css 26.9/js 26.9/assets dist/26.9/
+          mkdir -p site/26.9 site/winter
+          cp -r main-src/dist/. site/
+          cp -r main-src/26.9/index.html main-src/26.9/css main-src/26.9/js main-src/26.9/assets site/26.9/
+          cp -r winter-src/dist/. site/winter/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -44,7 +60,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "./dist"
+          path: "./site"
 
   deploy:
     environment:
