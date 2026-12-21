@@ -1274,6 +1274,10 @@ export function initStrataMachines(readProbe = () => window.innerHeight * 0.53) 
   layers.forEach(layer => io.observe(layer.section));
   return {
     invalidate,
+    setWinter(enabled: boolean, festive = false) {
+      shelters?.setWinter(enabled, festive);
+      invalidate();
+    },
     async applyPack(files: Record<string, string | File>) {
       if (!shelters) return 0;
       const tiles = await readShelterPack(files);

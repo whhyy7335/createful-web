@@ -6,12 +6,15 @@ import { buildIslands } from './islands';
 import { ISLANDS, islandIds, type Destination, type IslandId } from '../data/islands';
 import { createFlights, frameIsland, frameLandmark } from './cluster-camera';
 import { bindClusterInput, constrainOrbit } from './cluster-input';
+import { buildWinterProps } from './islands/winter-props';
+import type { SnowIntensity } from '../components/settings';
 
 export interface WorldController {
   focusIsland: (id: Destination) => void;
   highlightRoute: (id: IslandId | null) => void;
   focusLandmark: (id: string | null) => void;
   setTimeHour: (hour: number, fast?: boolean) => void;
+  setWinter: (winter: boolean, snow: SnowIntensity, festive?: boolean) => void;
   zoomBy: (delta: number) => void;
   destroy: () => void;
 }
@@ -193,7 +196,10 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
   moonMesh.scale.setScalar(2.6);
   scene.add(moonMesh);
 
-  const islands = buildIslands(scene, createGlowTexture('white', 'rgba(255,255,255,.32)'));
+  const glow = createGlowTexture('white', 'rgba(255,255,255,.32)');
+  const islands = buildIslands(scene, glow);
+  const winterProps = buildWinterProps(islands.materials, glow);
+  scene.add(winterProps.winterGroup, winterProps.festiveGroup, winterProps.treeLight);
   const warmGlowTex = createGlowTexture('rgba(255,195,105,0.75)', 'rgba(255,135,45,0.22)');
   const cyanGlowTex = createGlowTexture('rgba(165,255,245,0.75)', 'rgba(70,220,210,0.22)');
 
@@ -285,6 +291,105 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
   });
   const fireflies = new THREE.Points(ffGeo, ffMat);
   scene.add(fireflies);
+
+  // 冬日 3D 像素飘雪粒子（轻雪 360 / 大雪 850，复用同一份缓冲区）
+  const snowTexCanvas = document.createElement('canvas');
+  snowTexCanvas.width = 8;
+  snowTexCanvas.height = 8;
+  const sctx = snowTexCanvas.getContext('2d')!;
+  sctx.fillStyle = '#ffffff';
+  sctx.fillRect(1, 1, 6, 6);
+  const snowTex = new THREE.CanvasTexture(snowTexCanvas);
+  snowTex.magFilter = THREE.NearestFilter;
+  snowTex.minFilter = THREE.NearestFilter;
+
+  const MAX_SNOW = 850;
+  const snowPos = new Float32Array(MAX_SNOW * 3);
+  const snowMeta: { speed: number; drift: number; phase: number; baseX: number; baseZ: number }[] = [];
+  for (let i = 0; i < MAX_SNOW; i++) {
+    const nearHub = i < MAX_SNOW * 0.28;
+    const bx = nearHub ? (Math.random() - 0.5) * 110 : (Math.random() - 0.5) * 330;
+    const bz = nearHub ? (Math.random() - 0.5) * 110 : (Math.random() - 0.5) * 290;
+    const by = -10 + Math.random() * 105;
+    snowPos[i * 3] = bx;
+    snowPos[i * 3 + 1] = by;
+    snowPos[i * 3 + 2] = bz;
+    snowMeta.push({
+      speed: 5.5 + Math.random() * 6.5,
+      drift: 1.6 + Math.random() * 3.2,
+      phase: Math.random() * Math.PI * 2,
+      baseX: bx,
+      baseZ: bz,
+    });
+  }
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  snowGeo.setDrawRange(0, 0);
+  const snowMat = new THREE.PointsMaterial({
+    map: snowTex,
+    color: 0xf4fbff,
+    size: 1.15,
+    transparent: true,
+    opacity: 0.9,
+    alphaTest: 0.05,
+    depthWrite: false,
+    fog: true,
+  });
+  const snowPoints = new THREE.Points(snowGeo, snowMat);
+  snowPoints.visible = false;
+  snowPoints.frustumCulled = false;
+  scene.add(snowPoints);
+
+  // 冬夜像素风极光丝带（仅冬日黄昏末段/深夜显现，随相机跟随不穿模）
+  const auroraUniforms = {
+    uTime: { value: 0 },
+    uOpacity: { value: 0 },
+  };
+  const auroraMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(320, 355, 110, 56, 1, true, Math.PI * 0.58, Math.PI * 0.84),
+    new THREE.ShaderMaterial({
+      uniforms: auroraUniforms,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vec2(floor(vUv.x * 72.0) / 72.0, floor(vUv.y * 22.0) / 22.0);
+          float w1 = sin(p.x * 11.0 + uTime * 0.38) * 0.14;
+          float w2 = sin(p.x * 23.0 - uTime * 0.27) * 0.07;
+          float band = p.y - (0.38 + w1 + w2);
+          float curtain = smoothstep(-0.18, 0.04, band) * (1.0 - smoothstep(0.06, 0.54, band));
+          float streak = 0.58 + 0.42 * sin(p.x * 46.0 + sin(p.x * 9.0 + uTime * 0.45) * 3.0);
+          float edgeX = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x));
+          float edgeY = smoothstep(0.0, 0.16, vUv.y) * (1.0 - smoothstep(0.78, 1.0, vUv.y));
+          float alpha = curtain * streak * edgeX * edgeY * uOpacity;
+          if (alpha < 0.008) discard;
+          vec3 teal = vec3(0.24, 0.94, 0.78);
+          vec3 cyan = vec3(0.36, 0.84, 1.0);
+          vec3 violet = vec3(0.66, 0.49, 1.0);
+          vec3 col = mix(teal, cyan, smoothstep(0.0, 0.34, band));
+          col = mix(col, violet, smoothstep(0.22, 0.52, band));
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    })
+  );
+  auroraMesh.visible = false;
+  auroraMesh.renderOrder = -1;
+  scene.add(auroraMesh);
 
   // 云朵
   const cloudGroup = new THREE.Group();
@@ -427,10 +532,52 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
   const duskCloudCol = new THREE.Color(0xffc9a6);
   const nightCloudCol = new THREE.Color(0x3a4d75);
 
+  const winterDayTop = new THREE.Color(0x66b0e6);
+  const winterDuskTop = new THREE.Color(0x3e487a);
+  const winterNightTop = new THREE.Color(0x071229);
+
+  const winterDayHor = new THREE.Color(0xe4f1fb);
+  const winterDuskHor = new THREE.Color(0xdca2be);
+  const winterNightHor = new THREE.Color(0x243b63);
+
+  const winterDayHemiSky = new THREE.Color(0xeef7ff);
+  const winterDuskHemiSky = new THREE.Color(0xf2c9e0);
+  const winterNightHemiSky = new THREE.Color(0x94b8f0);
+
+  const winterDayHemiGnd = new THREE.Color(0x9cb4c9);
+  const winterDuskHemiGnd = new THREE.Color(0x8a7d9e);
+  const winterNightHemiGnd = new THREE.Color(0x5d7299);
+
+  const winterDayCloudCol = new THREE.Color(0xf5fbff);
+  const winterDuskCloudCol = new THREE.Color(0xeec7dc);
+  const winterNightCloudCol = new THREE.Color(0x324b73);
+
   const cHemiSky = new THREE.Color();
   const cHemiGnd = new THREE.Color();
   const cSunLight = new THREE.Color();
   const cCloud = new THREE.Color();
+
+  let winterMode = false;
+  let festiveMode = false;
+  let snowMode: SnowIntensity = 'off';
+  let activeSnowCount = 0;
+
+  function setWinter(winter: boolean, snow: SnowIntensity, festive = false): void {
+    const nextFestive = winter && festive;
+    const changed = winterMode !== winter || festiveMode !== nextFestive;
+    winterMode = winter;
+    festiveMode = nextFestive;
+    snowMode = winter ? snow : 'off';
+    activeSnowCount = !winter ? 0 : snow === 'heavy' ? MAX_SNOW : snow === 'light' ? 360 : 0;
+    snowGeo.setDrawRange(0, activeSnowCount);
+    snowPoints.visible = winter && activeSnowCount > 0;
+    winterProps.winterGroup.visible = winter;
+    winterProps.festiveGroup.visible = festiveMode;
+    islands.setWinter(winter);
+    if (changed) {
+      renderer.shadowMap.needsUpdate = true;
+    }
+  }
 
   function blend3(
     out: THREE.Color,
@@ -455,21 +602,33 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
   function applyHourAtmosphere(h: number, nowSec: number): void {
     const { day, dusk, night } = computeAtmosphere(h);
 
-    blend3(skyTop, dayTop, duskTop, nightTop, day, dusk, night);
-    blend3(skyHorizon, dayHor, duskHor, nightHor, day, dusk, night);
+    if (winterMode) {
+      blend3(skyTop, winterDayTop, winterDuskTop, winterNightTop, day, dusk, night);
+      blend3(skyHorizon, winterDayHor, winterDuskHor, winterNightHor, day, dusk, night);
+    } else {
+      blend3(skyTop, dayTop, duskTop, nightTop, day, dusk, night);
+      blend3(skyHorizon, dayHor, duskHor, nightHor, day, dusk, night);
+    }
 
     (scene.fog as THREE.FogExp2).color.copy(skyHorizon);
     (scene.fog as THREE.FogExp2).density =
-      (0.00195 * day + 0.0024 * dusk + 0.0021 * night) *
+      (winterMode ? 0.00215 * day + 0.0026 * dusk + 0.0022 * night : 0.00195 * day + 0.0024 * dusk + 0.0021 * night) *
       Math.min(1, 120 / camera.position.distanceTo(controls.target));
 
     // 夜晚保持清晰柔和月光与蓝色天光，避免主城黑成剪影
-    blend3(cHemiSky, dayHemiSky, duskHemiSky, nightHemiSky, day, dusk, night);
-    blend3(cHemiGnd, dayHemiGnd, duskHemiGnd, nightHemiGnd, day, dusk, night);
+    if (winterMode) {
+      blend3(cHemiSky, winterDayHemiSky, winterDuskHemiSky, winterNightHemiSky, day, dusk, night);
+      blend3(cHemiGnd, winterDayHemiGnd, winterDuskHemiGnd, winterNightHemiGnd, day, dusk, night);
+    } else {
+      blend3(cHemiSky, dayHemiSky, duskHemiSky, nightHemiSky, day, dusk, night);
+      blend3(cHemiGnd, dayHemiGnd, duskHemiGnd, nightHemiGnd, day, dusk, night);
+    }
 
     hemiLight.color.copy(cHemiSky);
     hemiLight.groundColor.copy(cHemiGnd);
-    hemiLight.intensity = 1.55 * day + 1.48 * dusk + 1.28 * night;
+    hemiLight.intensity = winterMode
+      ? 1.48 * day + 1.42 * dusk + 1.24 * night
+      : 1.55 * day + 1.48 * dusk + 1.28 * night;
 
     // 太阳和月亮沿着圆弧轨道东升西落
     const sunAngle = ((h - 6) / 12) * Math.PI;
@@ -492,26 +651,40 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
     // 主方向光跟着当前空中主导天体走（白天跟太阳，夜晚跟月亮）
     if (night > 0.45) {
       mainLight.position.set(mx * 0.65, Math.max(28, my * 0.7), 30);
-      cSunLight.setHex(0xc4d9ff);
-      mainLight.intensity = 1.18;
+      cSunLight.setHex(winterMode ? 0xb4d0ff : 0xc4d9ff);
+      mainLight.intensity = winterMode ? 1.12 : 1.18;
     } else {
       mainLight.position.set(sx * 0.65, Math.max(24, sy * 0.72), 34);
       blend3(cSunLight, daySunCol, duskSunCol, daySunCol, day, dusk, night);
-      mainLight.intensity = 1.95 * day + 1.85 * dusk + 1.2 * night;
+      mainLight.intensity = winterMode
+        ? 1.68 * day + 1.62 * dusk + 1.14 * night
+        : 1.95 * day + 1.85 * dusk + 1.2 * night;
     }
     mainLight.position.add(mainLight.target.position);
     mainLight.color.copy(cSunLight);
     skyDome.position.copy(camera.position);
     stars.position.copy(camera.position);
+    auroraMesh.position.set(camera.position.x, camera.position.y + 135, camera.position.z);
 
-    // 建筑灯笼、海晶灯与 点光源随黄昏/深夜亮起
+    // 建筑灯笼、海晶灯与点光源随黄昏/深夜亮起；冬夜暖灯更突出
     const nightGlowWeight = Math.min(1, night + dusk * 0.72);
-    islands.materials.lamp.emissiveIntensity = 0.28 + nightGlowWeight * 1.3;
+    const lampBoost = winterMode ? 1.22 : 1;
+    islands.materials.lamp.emissiveIntensity = (0.28 + nightGlowWeight * 1.3) * lampBoost;
+    islands.materials.leaves.emissiveIntensity = winterMode ? 0.22 * day + 0.13 * dusk + 0.06 * night : 0;
     for (const mat of islands.beams) mat.opacity = 0.56 + nightGlowWeight * 0.3;
-    starMat.opacity = night * 0.72 + dusk * 0.26;
-    ffMat.opacity = Math.max(0, night * 0.88);
+    starMat.opacity = (winterMode ? 0.85 : 0.72) * night + dusk * 0.26;
+    ffMat.opacity = winterMode ? 0 : Math.max(0, night * 0.88);
+    winterProps.update(festiveMode, night, nowSec, reducedMotion.matches);
 
-    blend3(cCloud, dayCloudCol, duskCloudCol, nightCloudCol, day, dusk, night);
+    auroraUniforms.uTime.value = nowSec;
+    auroraUniforms.uOpacity.value = winterMode ? Math.max(0, night * 0.68 + dusk * 0.14) : 0;
+    auroraMesh.visible = auroraUniforms.uOpacity.value > 0.01;
+
+    if (winterMode) {
+      blend3(cCloud, winterDayCloudCol, winterDuskCloudCol, winterNightCloudCol, day, dusk, night);
+    } else {
+      blend3(cCloud, dayCloudCol, duskCloudCol, nightCloudCol, day, dusk, night);
+    }
     cloudMat.color.copy(cCloud);
     banks.material.color.copy(cCloud);
     banks.material.opacity = 0.33 * day + 0.23 * dusk + 0.11 * night;
@@ -519,9 +692,10 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
 
     for (const item of nightLights) {
       const flicker = item.flicker ? 0.86 + 0.14 * Math.sin(nowSec * 7.5 + item.phase) : 1;
-      item.light.intensity = item.maxIntensity * nightGlowWeight * flicker;
+      item.light.intensity = item.maxIntensity * nightGlowWeight * flicker * lampBoost;
       if (item.sprite) {
-        (item.sprite.material as THREE.SpriteMaterial).opacity = 0.72 * nightGlowWeight * flicker;
+        (item.sprite.material as THREE.SpriteMaterial).opacity =
+          Math.min(0.92, 0.72 * nightGlowWeight * flicker * lampBoost);
       }
     }
   }
@@ -686,7 +860,9 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
   }
 
   const updateBounds = () => {
-    controls.maxDistance = Math.max(450, shot('overview').eye.length() * 1.18);
+    const overview = shot('overview');
+    controls.maxDistance = Math.max(450, overview.eye.length() * 1.18);
+    winterProps.frameSleigh(overview.eye.distanceTo(overview.look), camera.aspect);
     camera.far = controls.maxDistance + 1000;
     camera.updateProjectionMatrix();
   };
@@ -806,6 +982,22 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
       posAttr.needsUpdate = true;
     }
 
+    // 冬日 3D 像素飘雪更新
+    if (!reduce && snowPoints.visible && activeSnowCount > 0) {
+      const posAttr = snowGeo.getAttribute('position') as THREE.BufferAttribute;
+      const windScale = snowMode === 'heavy' ? 1.55 : 1;
+      const fallScale = snowMode === 'heavy' ? 1.38 : 1;
+      for (let i = 0; i < activeSnowCount; i++) {
+        const meta = snowMeta[i];
+        let y = posAttr.getY(i) - meta.speed * fallScale * dt;
+        if (y < -12) y = 92;
+        const x = meta.baseX + Math.sin(nowSec * 0.65 + meta.phase) * meta.drift * windScale;
+        const z = meta.baseZ + Math.cos(nowSec * 0.5 + meta.phase) * meta.drift * windScale * 0.8;
+        posAttr.setXYZ(i, x, y, z);
+      }
+      posAttr.needsUpdate = true;
+    }
+
     // 焦点随详情卡片从右侧或底部平滑让位。
     const targetMix = selectedId ? 1 : 0;
     if (drawerMix !== targetMix) {
@@ -846,6 +1038,7 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
       hoverIsland = id;
     },
     setTimeHour,
+    setWinter,
     zoomBy,
     destroy: () => {
       cancelAnimationFrame(rafId);
@@ -857,18 +1050,28 @@ export function createVoxelWorld(container: HTMLElement, callbacks: WorldCallbac
       renderer.domElement.removeEventListener('pointerleave', clearHover);
       controls.dispose();
       const disposed = new Set<THREE.Material>();
+      const disposedTex = new Set<THREE.Texture>();
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Sprite) {
           obj.geometry.dispose();
           for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
             if (disposed.has(mat)) continue;
             disposed.add(mat);
-            mat.map?.dispose();
+            if (mat.map && !disposedTex.has(mat.map)) {
+              disposedTex.add(mat.map);
+              mat.map.dispose();
+            }
             mat.dispose();
           }
           if (obj instanceof THREE.InstancedMesh) obj.dispose();
         }
       });
+      for (const atlas of [islands.materials.atlases.default, islands.materials.atlases.winter]) {
+        if (!disposedTex.has(atlas)) {
+          disposedTex.add(atlas);
+          atlas.dispose();
+        }
+      }
       mainLight.shadow.dispose();
       renderer.dispose();
       renderer.domElement.remove();

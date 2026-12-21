@@ -123,6 +123,15 @@ function buildTextures(): TexMap {
       g.p(x, 0, x % 3 === 0 ? '#88b54e' : '#aacb53');
     }
   });
+  t.snowyGrass = make(g => {
+    g.copy(t.dirt);
+    for (let x = 0; x < 16; x++) {
+      const fringe = 2 + Math.floor(hash3(x, 1, 183) * 4);
+      g.r(x, 0, 1, fringe + 1, '#9ab2c8');
+      g.noise(['#eef7ff', '#ffffff', '#dcebf8', '#f6fbff'], x + 17, x, 0, 1, fringe);
+      g.p(x, 0, x % 3 === 0 ? '#e3f1fc' : '#ffffff');
+    }
+  });
   t.coarseDirt = make(g => g.noise(['#705236', '#735033', '#84654e', '#594030', '#a57c55'], 236));
   t.gravel = make(g => g.noise(['#857d74', '#6c655d', '#95867f', '#70635b', '#514e4b'], 183));
   t.andesite = make(g => g.noise(['#787571', '#8b847e', '#898583', '#726f6c'], 189));

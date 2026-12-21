@@ -27,6 +27,8 @@ import { initTyping } from './components/typing';
 import { initScrollReveal } from './components/reveal';
 import { initDayCycle } from './components/day-cycle';
 import { initTimeMachine } from './components/time-machine';
+import { initSettings } from './components/settings';
+import { initWinterSnow } from './components/winter-snow';
 import { showAdvancement } from './components/toast';
 import { initPressFeedback, reducedMotion, setPanelOpen } from './components/motion';
 
@@ -243,13 +245,13 @@ function initMobileMenu(): void {
   window.matchMedia('(max-width: 1080px)').addEventListener('change', () => setOpen(false));
 }
 
-function initWorldHud(onDayChange?: () => void): void {
+function initWorldHud(onDayChange?: () => void) {
   const surface = document.getElementById('surface');
   const worldContainer = document.getElementById('voxel-world');
   const tooltip = document.getElementById('world-tooltip');
   const drawer = document.getElementById('landmark-drawer');
 
-  if (!surface || !worldContainer) return;
+  if (!surface || !worldContainer) return undefined;
 
   const drawerBadge = document.getElementById('drawer-badge')!;
   const drawerImg = document.getElementById('drawer-img') as HTMLImageElement;
@@ -336,6 +338,7 @@ function initWorldHud(onDayChange?: () => void): void {
   if (onDayChange) dayCycle.onChange(onDayChange);
   initTimeMachine(dayCycle);
   initMcChat(dayCycle);
+  return world;
 }
 
 function bootstrap(): void {
@@ -358,7 +361,14 @@ function bootstrap(): void {
     './assets/minecraft/textures/item/{lantern,brewing_stand,diamond,bread,potion}.png',
   ], { eager: true, query: '?url', import: 'default' });
   if (Object.keys(pack).length) void machines?.applyPack(pack);
-  initWorldHud(machines?.invalidate);
+  const world = initWorldHud(machines?.invalidate);
+  const winterSnow = initWinterSnow();
+  const settings = initSettings();
+  settings.onChange((state) => {
+    world?.setWinter(state.isWinter, state.effectiveSnow, state.isFestive);
+    machines?.setWinter(state.isWinter, state.isFestive);
+    winterSnow.update(state.isWinter, state.effectiveSnow);
+  });
 
   document.getElementById('hero-copy-ip')?.addEventListener('click', () => void copyServerIp());
 

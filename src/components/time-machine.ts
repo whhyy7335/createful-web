@@ -105,7 +105,7 @@ export function initTimeMachine(dayCycle: DayController): void {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isOpen && !document.querySelector('.lightbox.is-open, .mc-chat.is-open')) {
+    if (e.key === 'Escape' && isOpen && !document.querySelector('.settings-panel.is-open, .lightbox.is-open, .mc-chat.is-open')) {
       setOpen(false);
     }
   });

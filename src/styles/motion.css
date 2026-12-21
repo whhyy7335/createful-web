@@ -6,7 +6,7 @@
 :where(a, button) { -webkit-tap-highlight-color: transparent; }
 .skip-link:focus-visible { animation: log-in .2s var(--ease-silky); }
 .surface-canvas canvas:active { cursor: grabbing !important; }
-:is(.ui-btn, .hud-toggle, .ip-chip, .tm-trigger, .zoom-btn, .tm-jump-btn,
+:is(.ui-btn, .hud-toggle, .settings-trigger, .settings-seg__btn, .ip-chip, .tm-trigger, .zoom-btn, .tm-jump-btn,
     .feature-card__action, .hud-brand, .hud-nav a, .hud-mobile-panel li a) {
   transition:
     scale 270ms var(--ease-release),
@@ -22,8 +22,19 @@
 }
 :is(.feature-card__action, .hud-brand) { --press: .976; }
 .zoom-btn { --press: .87; }
-.hud-brand img, .tm-redstone-dot, .feature-card h3 canvas {
+.hud-brand img, .tm-redstone-dot, .feature-card h3 canvas, .settings-trigger__gear {
   transition: transform 310ms var(--ease-release);
+}
+.settings-trigger__frost {
+  transition: opacity 220ms ease, transform 300ms var(--ease-spring);
+}
+.settings-trigger.is-open .settings-trigger__gear {
+  transform: rotate(52deg);
+}
+.settings-seg__btn { --press: .94; }
+.settings-seg__btn:not([aria-pressed='true']):hover:enabled {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
 }
 .tm-trigger.is-active .tm-redstone-dot { transform: rotate(45deg) scale(1.16); }
 .tm-jump-btn, .zoom-btn { min-height: 30px; }
@@ -142,6 +153,7 @@
 .gallery-card:focus-visible { border-color: var(--beacon); }
 @media (hover: hover) and (pointer: fine) {
   .hud-brand:hover img { transform: rotate(-7deg) scale(1.08); }
+  .settings-trigger:hover .settings-trigger__gear { transform: rotate(35deg); }
   .hud-nav a:hover { opacity: 1; translate: 0 -1px; }
   :is(.ui-btn, .ip-chip, .tm-trigger, .zoom-btn, .tm-jump-btn, .feature-card__action,
       .hud-toggle):hover { translate: 0 -2px; }
@@ -170,17 +182,18 @@
 
 /* 弹层的开合都可中断。关闭时只需一小段退场，不等待回弹。 */
 .hud-mobile-panel { --from: translateY(-10px) scale(.97); transform-origin: right top; }
+.settings-panel { --from: translateY(-10px) scale(.96); transform-origin: right top; }
 .landmark-drawer { --from: translateX(42px) scale(.98); transform-origin: right center; }
 .tm-panel { --from: translateY(16px) scale(.93); transform-origin: 78% bottom; }
 .mc-chat { --from: translateY(18px) scale(.97); transform-origin: left bottom; }
 .world-tooltip { --from: translateY(4px) scale(.96); transform-origin: left top; --motion-panel: 225ms; }
-:is(.hud-mobile-panel, .landmark-drawer, .tm-panel, .mc-chat, .world-tooltip, .lightbox) {
+:is(.hud-mobile-panel, .settings-panel, .landmark-drawer, .tm-panel, .mc-chat, .world-tooltip, .lightbox) {
   opacity: 0;
   transform: var(--from, none);
   pointer-events: none;
   transition: opacity 165ms ease-in, transform 165ms ease-in;
 }
-:is(.hud-mobile-panel, .landmark-drawer, .tm-panel, .mc-chat, .world-tooltip, .lightbox).is-open {
+:is(.hud-mobile-panel, .settings-panel, .landmark-drawer, .tm-panel, .mc-chat, .world-tooltip, .lightbox).is-open {
   opacity: 1;
   transform: none;
   pointer-events: auto;
@@ -253,7 +266,7 @@ body.has-landmark-drawer .hero-pulse-pill { pointer-events: none; }
   .reveal:not(.is-revealed) { opacity: 1; }
   :is(.hud-brand img, .hud-nav a, .ui-btn, .ip-chip, .tm-trigger, .zoom-btn,
       .tm-jump-btn, .feature-card__action, .feature-card__action span[aria-hidden],
-      .hud-toggle, .feature-card h3 canvas, .recipe-card, .gallery-card, .member-card,
+      .hud-toggle, .settings-trigger, .settings-trigger__gear, .settings-seg__btn, .feature-card h3 canvas, .recipe-card, .gallery-card, .member-card,
       .ach-card, .recipe-card__media img, .gallery-card img, .skin-stage) {
     translate: none !important;
     scale: none !important;

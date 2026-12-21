@@ -32,11 +32,59 @@
         <a class="ui-btn ui-btn--soft ui-btn--sm" href="https://wiki.createful.cn/docs" target="_blank" rel="noopener noreferrer">Wiki</a>
         <a class="ui-btn ui-btn--soft ui-btn--sm" href="https://qm.qq.com/q/43ovCosqCc" target="_blank" rel="noopener noreferrer">QQ群</a>
         <a class="ui-btn ui-btn--sm" href="https://dashboard.createful.cn" target="_blank" rel="noopener noreferrer">仪表盘</a>
+        <button class="ui-btn ui-btn--soft ui-btn--sm settings-trigger" id="settings-toggle" type="button" aria-expanded="false" aria-controls="settings-panel" aria-label="站点设置" title="站点设置">
+          <svg class="settings-trigger__gear" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="settings-trigger__frost" aria-hidden="true"></span>
+        </button>
       </div>
 
-      <button class="hud-toggle" id="hud-menu-toggle" type="button" aria-expanded="false" aria-controls="hud-mobile-panel" aria-label="切换菜单"><span aria-hidden="true"></span></button>
+      <div class="hud-mobile-tools">
+        <button class="hud-toggle settings-trigger settings-trigger--mobile" id="hud-settings-mobile" type="button" aria-expanded="false" aria-controls="settings-panel" aria-label="站点设置" title="站点设置">
+          <svg class="settings-trigger__gear" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="settings-trigger__frost" aria-hidden="true"></span>
+        </button>
+        <button class="hud-toggle" id="hud-menu-toggle" type="button" aria-expanded="false" aria-controls="hud-mobile-panel" aria-label="切换菜单"><span aria-hidden="true"></span></button>
+      </div>
     </div>
   </header>
+
+  <!-- 站点设置浮层面板 -->
+  <div class="settings-panel" id="settings-panel" role="dialog" aria-label="站点设置" hidden>
+    <div class="settings-panel__head">
+      <span class="settings-panel__brand mono">SETTINGS · 偏好设置</span>
+      <button class="ui-btn ui-btn--dark-soft ui-btn--sm" id="settings-close" type="button" style="padding:3px 8px;font-size:0.72rem;" aria-label="关闭设置">✕</button>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-group__label">世界主题</div>
+      <div class="settings-seg" role="group" aria-label="世界主题">
+        <button type="button" class="settings-seg__btn" data-setting-season="auto" aria-pressed="true">自动</button>
+        <button type="button" class="settings-seg__btn" data-setting-season="winter" aria-pressed="false">冬日 ❄</button>
+        <button type="button" class="settings-seg__btn" data-setting-season="default" aria-pressed="false">原版</button>
+      </div>
+      <p class="settings-group__hint" id="settings-status-text">自动 · 12~2月默认冬日雪境</p>
+    </div>
+
+    <div class="settings-group" id="settings-snow-group">
+      <div class="settings-group__label">飘雪强度</div>
+      <div class="settings-seg" role="group" aria-label="飘雪强度">
+        <button type="button" class="settings-seg__btn" data-setting-snow="off" aria-pressed="false">关闭</button>
+        <button type="button" class="settings-seg__btn" data-setting-snow="light" aria-pressed="true">微雪</button>
+        <button type="button" class="settings-seg__btn" data-setting-snow="heavy" aria-pressed="false">大雪</button>
+      </div>
+      <p class="settings-group__hint" id="settings-snow-hint">3D 群岛与浅层地表同步飘雪，进入地下自动停雪</p>
+    </div>
+
+    <div class="settings-panel__foot">
+      <span>偏好将自动保存在当前浏览器</span>
+    </div>
+  </div>
 
   <nav class="hud-mobile-panel" id="hud-mobile-panel" aria-label="移动导航" hidden>
     <ul>
@@ -53,6 +101,10 @@
       <a class="ui-btn ui-btn--soft ui-btn--sm" href="https://wiki.createful.cn/docs" target="_blank" rel="noopener noreferrer">Wiki</a>
       <a class="ui-btn ui-btn--soft ui-btn--sm" href="https://qm.qq.com/q/43ovCosqCc" target="_blank" rel="noopener noreferrer">QQ群</a>
       <a class="ui-btn ui-btn--sm" href="https://dashboard.createful.cn" target="_blank" rel="noopener noreferrer">仪表盘</a>
+      <button class="ui-btn ui-btn--soft ui-btn--sm settings-trigger settings-trigger--drawer" id="hud-settings-drawer-btn" type="button" aria-controls="settings-panel">
+        <span>设置</span>
+        <span class="settings-trigger__frost" aria-hidden="true"></span>
+      </button>
     </div>
   </nav>
 

@@ -60,6 +60,27 @@ html.day-fast {
   --day-dur: 0.09s;
 }
 
+/* 冬日雪境色板：全程保留 --daylight 混合曲线，确保红石时光机拖动依旧丝滑。 */
+html[data-season="winter"] {
+  --frost: #bae6fd;
+  --frost-strong: #7dd3fc;
+
+  --stratum-dirt-bg: color-mix(in oklab, #141c2c, #eaf2f8 var(--daylight));
+  --stratum-redstone-bg: color-mix(in oklab, #131926, #e1ebf3 var(--daylight));
+  --stratum-deepslate-bg: color-mix(in oklab, #111826, #202938 var(--daylight));
+  --stratum-story-bg: color-mix(in oklab, #121824, #1e2432 var(--daylight));
+
+  --paper-card: color-mix(in oklab, #182235, #f7fbff var(--daylight));
+  --story-paper-bg: color-mix(in oklab, #182235, #f4f9fd var(--daylight));
+
+  --ink-dark: color-mix(in oklab, #eef5fc, #1f2b3a var(--daylight));
+  --ink-muted: color-mix(in oklab, #9fb4cc, #506378 var(--daylight));
+  --border-warm: color-mix(in oklab, rgba(186, 230, 253, 0.24), rgba(125, 175, 212, 0.34) var(--daylight));
+
+  --hud-surface: color-mix(in oklab, rgba(15, 24, 40, 0.84), rgba(244, 250, 255, 0.86) var(--daylight));
+  --hud-text: color-mix(in oklab, #f0f7ff, #1f2b3a var(--daylight));
+}
+
 /* 位移轻轻越过终点，短行程的按键允许更明显的回弹。 */
 @supports (transition-timing-function: linear(0, 1)) {
   :root {

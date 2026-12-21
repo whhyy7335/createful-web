@@ -71,11 +71,21 @@ export function buildIslands(scene: THREE.Scene, glow: THREE.Texture) {
   const materials = createVoxelMaterials();
   const models: THREE.Group[] = [];
   const beams: THREE.MeshBasicMaterial[] = [];
+  const snowCaps: THREE.Mesh[] = [];
   const course = new VoxelBuilder();
   buildSkyCourse(course);
   const courseMaterial = materials.block.clone();
-  courseMaterial.transparent = true;
-  const courseMeshes = course.compile({ ...materials, block: courseMaterial }).children.slice();
+  const courseSnow = materials.snowCap.clone();
+  courseMaterial.transparent = courseSnow.transparent = true;
+  let courseMeshes: THREE.Object3D[] = [];
+  let winterEnabled = false;
+  function syncCourse() {
+    const alpha = courseMaterial.opacity;
+    for (const mesh of courseMeshes) {
+      const isSnow = mesh.name === 'snowCap';
+      mesh.visible = (!isSnow || winterEnabled) && alpha > (isSnow || mesh.name === 'block' ? 0.01 : 0.5);
+    }
+  }
   const hubBeacon = buildHubBeacon(scene, glow);
   const paths: {
     id: IslandId;
@@ -88,8 +98,16 @@ export function buildIslands(scene: THREE.Scene, glow: THREE.Texture) {
     const island = ISLANDS[id];
     const v = new VoxelBuilder(id === 'hub' ? { grass: 0xc4d3bd, water: 0x98bfff } : undefined);
     builders[id](v, island);
-    const model = v.compile(materials);
+    const snowCapsForIsland = VoxelBuilder.snowSurface(id === 'hub' ? [v, course] : [v]);
+    const model = v.compile(materials, { snowCaps: snowCapsForIsland });
+    for (const child of model.children) {
+      if (child.name === 'snowCap' && child instanceof THREE.Mesh) snowCaps.push(child);
+    }
     if (id === 'hub') {
+      courseMeshes = course.compile(
+        { ...materials, block: courseMaterial, snowCap: courseSnow },
+        { snowCaps: snowCapsForIsland }
+      ).children.slice();
       for (const mesh of courseMeshes) {
         mesh.userData.course = true;
         mesh.castShadow = false;
@@ -169,13 +187,28 @@ export function buildIslands(scene: THREE.Scene, glow: THREE.Texture) {
     paths.push({ id, curve, spark, material: dashes.material });
     scene.add(dashes, spark);
   }
-  scene.add(rocks.compile(materials));
+  const rockGroup = rocks.compile(materials, { snowCaps: VoxelBuilder.snowSurface([rocks], 0.8) });
+  for (const child of rockGroup.children) {
+    if (child.name === 'snowCap' && child instanceof THREE.Mesh) snowCaps.push(child);
+  }
+  scene.add(rockGroup);
   return {
     models,
     hubBeacon,
     showCourse(alpha: number) {
-      courseMaterial.opacity = alpha;
-      for (const mesh of courseMeshes) mesh.visible = alpha > (mesh.name === 'block' ? 0.01 : 0.5);
+      courseMaterial.opacity = courseSnow.opacity = alpha;
+      syncCourse();
+    },
+    setWinter(winter: boolean) {
+      winterEnabled = winter;
+      syncCourse();
+      materials.setWinter(winter);
+      const nextMap = winter ? materials.atlases.winter : materials.atlases.default;
+      if (courseMaterial.map !== nextMap) {
+        courseMaterial.map = nextMap;
+        courseMaterial.needsUpdate = true;
+      }
+      for (const m of snowCaps) m.visible = winter;
     },
     materials,
     beams,

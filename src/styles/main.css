@@ -141,9 +141,15 @@ body.is-deep-stratum .hud-header.is-scrolled {
   gap: 8px;
 }
 
-.hud-toggle {
+.hud-mobile-tools {
   display: none;
   margin-left: auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-toggle {
+  display: none;
   width: 38px;
   height: 38px;
   align-items: center;
@@ -152,6 +158,158 @@ body.is-deep-stratum .hud-header.is-scrolled {
   border: 1px solid var(--border-warm);
   border-radius: 10px;
   color: var(--hud-text);
+}
+
+.settings-trigger {
+  position: relative;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+}
+
+.settings-trigger--mobile {
+  padding: 0;
+  min-width: 38px;
+  height: 38px;
+}
+
+.settings-trigger--drawer {
+  padding: 6px 13px;
+  height: auto;
+}
+
+.settings-trigger__frost {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7dd3fc;
+  box-shadow: 0 0 8px rgba(125, 211, 252, 0.9);
+  opacity: 0;
+  transform: scale(0.4);
+  pointer-events: none;
+}
+
+.settings-trigger.is-winter-active .settings-trigger__frost {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.settings-panel {
+  position: fixed;
+  top: 68px;
+  right: max(16px, calc((100vw - var(--max-w)) / 2 + 16px));
+  z-index: 62;
+  width: min(304px, calc(100vw - 24px));
+  padding: 15px 16px 14px;
+  border-radius: 15px;
+  background: rgba(15, 22, 36, 0.9);
+  color: #f1f5f9;
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  border: 1px solid rgba(186, 230, 253, 0.24);
+  box-shadow: 0 18px 46px rgba(3, 8, 22, 0.44), inset 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.settings-panel[hidden] { display: none; }
+
+.settings-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 13px;
+}
+
+.settings-panel__brand {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #bae6fd;
+}
+
+.settings-group {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 13px;
+  transition: opacity 0.2s ease;
+}
+
+.settings-group.is-disabled {
+  opacity: 0.52;
+}
+
+.settings-group__label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #e2ecf8;
+}
+
+.settings-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.settings-seg__btn {
+  padding: 6px 6px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.settings-seg__btn[aria-pressed='true'] {
+  color: #0b192c;
+  background: linear-gradient(135deg, #bae6fd, #e0f2fe);
+  box-shadow: 0 2px 10px rgba(125, 211, 252, 0.3);
+}
+
+.settings-seg__btn:disabled {
+  cursor: not-allowed;
+}
+
+.settings-group__hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: #94a8c0;
+}
+
+.settings-panel__foot {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 0.71rem;
+  color: #7c92ad;
+  text-align: center;
+}
+
+.winter-snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+html[data-season='winter'] .hud-header.is-scrolled {
+  border-bottom-color: rgba(186, 230, 253, 0.3);
+  box-shadow: 0 6px 24px rgba(15, 30, 56, 0.12), inset 0 -1px rgba(255, 255, 255, 0.2);
+}
+
+html[data-season='winter'] .altitude-ruler {
+  border-color: rgba(186, 230, 253, 0.32);
+  box-shadow: 0 8px 26px rgba(10, 24, 48, 0.18), inset 0 1px rgba(255, 255, 255, 0.24);
 }
 
 .hud-mobile-panel {
@@ -640,10 +798,13 @@ body[data-phase='dusk'] .hero-since {
 
 @media (max-width: 1080px) {
   .hud-nav, .hud-actions { display: none; }
+  .hud-mobile-tools { display: inline-flex; }
   .hud-toggle { display: inline-flex; }
+  .settings-panel { right: 12px; }
 }
 
 @media (max-width: 640px) {
+  .settings-panel { left: 12px; right: 12px; width: auto; top: 66px; }
   .hero-floating { left: 16px; right: 16px; top: 72px; max-width: none; }
   .hero-hud-bottom { right: 10px; bottom: 10px; }
   .tm-panel { left: 10px; right: 10px; bottom: 60px; width: auto; }

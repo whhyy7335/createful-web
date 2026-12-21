@@ -22,10 +22,19 @@ export class ShelterLayer extends MachineLayer {
   private readonly wireGlow = makeGlow(255, 44, 18);
   private readonly lampGlow = makeGlow(255, 169, 55);
   private readonly skylight = makeGlow(255, 223, 158);
+  private readonly frostLight = makeGlow(186, 232, 255);
   private windows: WindowSlot[] = [];
   private entry = 0;
   private openings: number[] = [];
+  private winter = false;
   animating = false;
+
+  setWinter(enabled: boolean, festive = false): void {
+    const changed = this.winter !== enabled;
+    this.winter = enabled;
+    for (const room of this.rooms) room.setWinter(enabled, festive);
+    if (changed && this.cols > 0 && this.rows > 0) this.build();
+  }
 
   bind(invalidate: () => void, reduce: MediaQueryList): void {
     for (const room of this.rooms) room.bind(invalidate, reduce);
@@ -57,7 +66,7 @@ export class ShelterLayer extends MachineLayer {
         const v = hash3(x, y, 140);
         const depth = rows - y;
         let name: string;
-        if (!y) name = 'grass';
+        if (!y) name = this.winter ? 'snowyGrass' : 'grass';
         else if (y < 2 + Math.round(hash3(x, 0, 84) * 2)) {
           name = v < .64 ? 'dirt' : v < .94 ? 'coarseDirt' : 'gravel';
         } else if (depth <= 3) {
@@ -80,7 +89,9 @@ export class ShelterLayer extends MachineLayer {
         const bend = Math.round(Math.sin(j * .42) * 2);
         ctx.fillRect(u + bend, 10 + j * 2, 1, 3);
         if (j % 3 !== 0) {
-          ctx.fillStyle = j % 2 ? '#688738' : '#446131';
+          ctx.fillStyle = this.winter
+            ? (j % 2 ? '#c9e4f5' : '#8cb3cc')
+            : (j % 2 ? '#688738' : '#446131');
           ctx.fillRect(u + bend + (j % 2 ? 1 : -3), 10 + 2 * j, 3, 2);
         }
       }
@@ -105,14 +116,27 @@ export class ShelterLayer extends MachineLayer {
       const x = (col + .5) * C;
       const unit = C / 16;
       ctx.globalAlpha = 1;
-      ctx.fillStyle = day > .55 ? '#a7e1ef' : '#34416e';
+      ctx.fillStyle = this.winter
+        ? (day > .55 ? '#cfefff' : '#253963')
+        : (day > .55 ? '#a7e1ef' : '#34416e');
       ctx.fillRect(x - unit * 3, -offsetY, unit * 6, unit * 6);
-      ctx.fillStyle = '#ffe4a6';
+      ctx.fillStyle = this.winter ? '#d8f3ff' : '#ffe4a6';
       for (let r = 0; r < 48; r++) {
         ctx.globalAlpha = day * .29 * (1 - r / 48) ** 2;
         ctx.fillRect(x + (Math.floor(r / 6) - 3) * unit, r * unit - offsetY, (6 + Math.floor(r / 4)) * unit, unit);
       }
-      glows.push([this.skylight, x, C * .25, C * 2.6, day * .52]);
+      if (this.winter && time > 0) {
+        ctx.fillStyle = '#f2fbff';
+        for (let s = 0; s < 4; s++) {
+          const p = (time * (.24 + s * .05) + s * .27) % 1;
+          ctx.globalAlpha = .72 * (1 - p);
+          const sx = x + Math.sin(time * 1.3 + s * 2.1 + col) * unit * 2.5;
+          const sy = (p * 42) * unit - offsetY;
+          ctx.fillRect(sx, sy, unit * 1.4, unit * 1.4);
+        }
+      }
+      ctx.globalAlpha = 1;
+      glows.push([this.winter ? this.frostLight : this.skylight, x, C * .25, C * 2.6, day * .52]);
     }
 
     this.animating = false;

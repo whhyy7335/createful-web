@@ -290,7 +290,7 @@ export function clusterHud(surface: HTMLElement) {
             event.repeat ||
             event.defaultPrevented ||
             document.querySelector(
-              '.mc-chat.is-open,.tm-panel.is-open,.lightbox.is-open,.hud-mobile-panel.is-open'
+              '.mc-chat.is-open,.tm-panel.is-open,.settings-panel.is-open,.lightbox.is-open,.hud-mobile-panel.is-open'
             )
           )
             return;

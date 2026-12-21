@@ -36,6 +36,13 @@ export class ShelterRoom {
   private opens = 0;
   private lit = false;
   private hovering = false;
+  private winter = false;
+  private festive = false;
+
+  setWinter(enabled: boolean, festive = false): void {
+    this.winter = enabled;
+    this.festive = enabled && festive;
+  }
 
   constructor(readonly card: HTMLElement, private readonly tex: TexMap) {
     this.id = card.dataset.room!;
@@ -74,7 +81,9 @@ export class ShelterRoom {
           this.window.title = verb;
           this.window.setAttribute('aria-label', '没上锁的温馨木屋，' + verb);
           const lines = ['你打开了没锁的箱子，但什么也没拿', '箱子里的钻石安静地看着你', '面包还热着，留给晚归的朋友'];
-          notify('君子协定', this.opened ? lines[this.opens++ % lines.length] : '只是看看，顺手把箱子关好了', '📦');
+          const winterLines = ['外面在下雪，箱子里的面包还是热的', '冬夜围炉中，顺手给晚归的朋友留了把火把', '雪落满屋顶了，箱子里的钻石安静地发着光'];
+          const pool = this.winter ? winterLines : lines;
+          notify('君子协定', this.opened ? pool[this.opens++ % pool.length] : '只是看看，顺手把箱子关好了', '📦');
         } else {
           const line = maintenanceLines[Math.floor(Math.random() * maintenanceLines.length)];
           notify('深夜维护中', line, '🧪');
@@ -325,12 +334,38 @@ export class ShelterRoom {
 
   private cabin(time: number, day: number, age: number): void {
     const m = this.mid;
+    if (this.festive) {
+      const lights = ['#ff5263', '#ffd25a', '#45f29a', '#6ceeff'];
+      for (let x = 8; x < this.width - 8; x += 6) {
+        const idx = Math.floor(x / 6) % lights.length;
+        const lit = time === 0 || Math.sin(time * 3 + idx * 1.6) > -0.25;
+        this.rect(x, 6, 4, 1, '#3b2416');
+        this.rect(x + 1, 7, 2, 2, lit ? lights[idx] : '#54463c');
+      }
+      // 壁炉旁红白小袜子
+      this.rect(30, 39, 3, 1, '#f7fbff');
+      this.rect(30, 40, 3, 4, '#dc2f3f');
+      this.rect(30, 44, 5, 2, '#dc2f3f');
+    }
     this.lantern(m - 19, 10, time, day);
     const wx = this.width - 28;
     this.rect(wx, 10, 18, 21, '#301c12');
-    this.rect(wx + 1, 11, 16, 18, day > .5 ? '#82c3d7' : '#303455');
-    this.rect(wx + 3, 13, 4, 4, day > .5 ? '#ffefa4' : '#bdd3ed');
-    this.rect(wx + 1, 24, 16, 5, day > .5 ? '#4f873b' : '#243d43');
+    if (this.winter) {
+      this.rect(wx + 1, 11, 16, 18, day > .5 ? '#a4d9f0' : '#1b2b4d');
+      this.rect(wx + 3, 13, 4, 4, day > .5 ? '#fff8df' : '#d2e6fa');
+      this.rect(wx + 1, 24, 16, 5, day > .5 ? '#e6f4fc' : '#7390b3');
+      if (time > 0) {
+        for (let s = 0; s < 4; s++) {
+          const sx = wx + 2 + Math.floor((hash3(s, 4, 71) * 14 + Math.sin(time * 1.4 + s * 2) * 1.5 + 14) % 14);
+          const sy = 11 + Math.floor((time * (4.2 + s * 0.7) + s * 4.5) % 17);
+          this.rect(sx, sy, 1, 1, '#ffffff');
+        }
+      }
+    } else {
+      this.rect(wx + 1, 11, 16, 18, day > .5 ? '#82c3d7' : '#303455');
+      this.rect(wx + 3, 13, 4, 4, day > .5 ? '#ffefa4' : '#bdd3ed');
+      this.rect(wx + 1, 24, 16, 5, day > .5 ? '#4f873b' : '#243d43');
+    }
     this.rect(wx + 8, 10, 2, 20, '#4b2b1b');
     this.rect(wx, 19, 18, 2, '#4b2b1b');
     this.light(day > .5 ? warm : aqua, wx + 5, 17, 15, .23);
@@ -343,7 +378,7 @@ export class ShelterRoom {
     }
     this.rect(12, 52, 16, 3, '#5f2a15');
     this.rect(15, 52, 10, 1, '#ff7221');
-    this.light(warm, 19, 46, 34, .7 + .13 * Math.sin(time * 9) + .16 * (1 - day));
+    this.light(warm, 19, 46, 34, .7 + .13 * Math.sin(time * 9) + .16 * (1 - day) + (this.winter ? .14 : 0));
     if (time) for (let i = 0; i < 6; i++) {
       const t = (time * .49 + i / 6) % 1;
       const size = 1 + Math.floor(t * 4);
